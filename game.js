@@ -10,6 +10,9 @@ const gameState = {
     moveMode: false,
     deployMode: false,
     deployUnitType: null,
+    buildMode: false,
+    buildStructureType: null,
+    resumeConstructionMode: false,
     players: [
         { id: 1, name: 'Player 1', faction: 'Dwarf', silver: 100, lumber: 100 },
         { id: 2, name: 'Player 2', faction: 'Elf', silver: 100, lumber: 100 }
@@ -237,22 +240,114 @@ function getReachableTiles(startX, startY, movementRange) {
 
 // Handle cell click
 function handleCellClick(x, y) {
-    if (gameState.moveMode) {
-        handleMove(x, y);
-        return;
-    }
-    
-    if (gameState.deployMode) {
-        deployUnit(x, y);
-        return;
-    }
-    
     const entity = getEntityAt(x, y);
     
+    // If in a pending mode (move/deploy/build/resume) and clicking a different entity, cancel mode and select new entity
+    if (gameState.moveMode || gameState.deployMode || gameState.buildMode || gameState.resumeConstructionMode) {
+        // Special case: in resume mode, clicking incomplete structure should resume, not cancel
+        if (gameState.resumeConstructionMode && entity) {
+            const entityStats = gameState.stats[entity.type];
+            if (entityStats && entityStats.Type === 'Structure' && entity.action === 'Building') {
+                // This is an incomplete structure - let it proceed to resume logic below
+                // Don't cancel mode here
+            } else {
+                // Not an incomplete structure - check if we should cancel mode
+                if (entity && (entity.player === gameState.currentPlayer || entity.type === 'Resource')) {
+                    if (!gameState.selectedEntity || entity.id !== gameState.selectedEntity.id) {
+                        gameState.moveMode = false;
+                        gameState.deployMode = false;
+                        gameState.deployUnitType = null;
+                        gameState.buildMode = false;
+                        gameState.buildStructureType = null;
+                        gameState.resumeConstructionMode = false;
+                        selectEntity(entity);
+                        updateUI();
+                        return;
+                    }
+                }
+            }
+        } else {
+            // Not in resume mode - normal mode cancellation logic
+            if (entity && (entity.player === gameState.currentPlayer || entity.type === 'Resource')) {
+                if (!gameState.selectedEntity || entity.id !== gameState.selectedEntity.id) {
+                    gameState.moveMode = false;
+                    gameState.deployMode = false;
+                    gameState.deployUnitType = null;
+                    gameState.buildMode = false;
+                    gameState.buildStructureType = null;
+                    gameState.resumeConstructionMode = false;
+                    selectEntity(entity);
+                    updateUI();
+                    return;
+                }
+            }
+        }
+        
+        // Not clicking another entity - proceed with the pending action
+        if (gameState.moveMode) {
+            handleMove(x, y);
+            return;
+        }
+        
+        if (gameState.deployMode) {
+            deployUnit(x, y);
+            return;
+        }
+        
+        if (gameState.buildMode) {
+            placeStructure(x, y);
+            return;
+        }
+        
+        if (gameState.resumeConstructionMode) {
+            // Check if clicking an incomplete structure adjacent to selected worker
+            if (entity) {
+                const worker = gameState.selectedEntity;
+                const workerStats = gameState.stats[worker.type];
+                const entityStats = gameState.stats[entity.type];
+                
+                // Validate worker can build
+                if (!workerStats || !workerStats.CanBuild) {
+                    logMessage('Selected unit cannot build');
+                    return;
+                }
+                
+                // Validate target is structure
+                if (!entityStats || entityStats.Type !== 'Structure') {
+                    logMessage('Target is not a structure');
+                    return;
+                }
+                
+                // Validate structure is incomplete
+                if (entity.action !== 'Building') {
+                    logMessage('Structure is already complete');
+                    return;
+                }
+                
+                // Check adjacency
+                const adjacent = getAdjacentPositions(worker.x, worker.y);
+                const isAdjacent = adjacent.some(pos => pos.x === entity.x && pos.y === entity.y);
+                
+                if (!isAdjacent) {
+                    logMessage('Structure not adjacent to worker');
+                    return;
+                }
+                
+                // All validations passed - resume building
+                resumeBuilding(entity);
+                return;
+            } else {
+                // Clicked empty space in resume mode - just do nothing
+                logMessage('Click an incomplete structure to resume building');
+                return;
+            }
+        }
+    }
+    
+    // Normal selection logic (no direct resume building on left-click)
     if (entity && (entity.player === gameState.currentPlayer || entity.type === 'Resource')) {
         selectEntity(entity);
     } else {
-        // Clicking empty space or enemy - clear selection
         clearSelection();
     }
     
@@ -265,6 +360,9 @@ function selectEntity(entity) {
     gameState.moveMode = false;
     gameState.deployMode = false;
     gameState.deployUnitType = null;
+    gameState.buildMode = false;
+    gameState.buildStructureType = null;
+    gameState.resumeConstructionMode = false;
 }
 
 // Clear selection
@@ -273,11 +371,99 @@ function clearSelection() {
     gameState.moveMode = false;
     gameState.deployMode = false;
     gameState.deployUnitType = null;
+    gameState.buildMode = false;
+    gameState.buildStructureType = null;
+    gameState.resumeConstructionMode = false;
 }
 
 // Start move mode
 function startMoveMode() {
     gameState.moveMode = true;
+    updateUI();
+}
+
+// Start resume construction mode
+function startResumeConstructionMode() {
+    gameState.resumeConstructionMode = true;
+    updateUI();
+}
+
+// Cancel move mode
+function cancelMoveMode() {
+    gameState.moveMode = false;
+    logMessage('Move cancelled');
+    updateUI();
+}
+
+// Cancel deploy mode
+function cancelDeployMode() {
+    gameState.deployMode = false;
+    gameState.deployUnitType = null;
+    logMessage('Deploy cancelled');
+    updateUI();
+}
+
+// Cancel build mode
+function cancelBuildMode() {
+    gameState.buildMode = false;
+    gameState.buildStructureType = null;
+    logMessage('Build cancelled');
+    updateUI();
+}
+
+// Cancel resume construction mode
+function cancelResumeConstructionMode() {
+    gameState.resumeConstructionMode = false;
+    logMessage('Resume construction cancelled');
+    updateUI();
+}
+
+// Demolish an incomplete structure and refund resources
+function demolishStructure(structure) {
+    if (!structure || structure.action !== 'Building') {
+        logMessage('Can only demolish structures under construction');
+        return;
+    }
+    
+    const stats = gameState.stats[structure.type];
+    if (!stats) {
+        logMessage('Cannot refund resources - structure type unknown');
+        // Still allow demolition
+        const index = gameState.structures.indexOf(structure);
+        if (index > -1) {
+            gameState.structures.splice(index, 1);
+        }
+        logMessage(`Demolished ${structure.type}`);
+        clearSelection();
+        updateUI();
+        return;
+    }
+    
+    // Refund resources (50% refund for cancelled construction)
+    const refundRate = 0.5;
+    const silverRefund = Math.floor(stats.SilverCost * refundRate);
+    const lumberRefund = Math.floor(stats.LumberCost * refundRate);
+    
+    const player = gameState.players[structure.player - 1];
+    player.silver += silverRefund;
+    player.lumber += lumberRefund;
+    
+    // Free any worker building it
+    gameState.units.forEach(unit => {
+        if (unit.action === 'Building' && unit.actionTarget && unit.actionTarget.id === structure.id) {
+            unit.action = 'Idle';
+            unit.actionTarget = null;
+        }
+    });
+    
+    // Remove structure
+    const index = gameState.structures.indexOf(structure);
+    if (index > -1) {
+        gameState.structures.splice(index, 1);
+    }
+    
+    logMessage(`Demolished ${structure.type} - refunded ${silverRefund}💰 ${lumberRefund}🌲`);
+    clearSelection();
     updateUI();
 }
 
@@ -337,7 +523,7 @@ function findAdjacentResource(x, y) {
     return null;
 }
 
-// Start building
+// Start building mode
 function startBuilding(structureType) {
     const entity = gameState.selectedEntity;
     if (!entity) return;
@@ -355,40 +541,141 @@ function startBuilding(structureType) {
         return;
     }
     
-    // Find adjacent empty cell
-    const adjacent = getAdjacentPositions(entity.x, entity.y);
+    // Enter build mode - highlight adjacent tiles for placement
+    gameState.buildMode = true;
+    gameState.buildStructureType = structureType;
+    updateUI();
+}
+
+// Place structure at selected location
+function placeStructure(x, y) {
+    const worker = gameState.selectedEntity;
+    if (!worker || !gameState.buildMode || !gameState.buildStructureType) return;
+    
+    const structureType = gameState.buildStructureType;
+    const stats = gameState.stats[structureType];
+    
+    if (!stats) {
+        logMessage(`Error: ${structureType} no longer exists in stats`);
+        gameState.buildMode = false;
+        gameState.buildStructureType = null;
+        return;
+    }
+    
+    // Check if position is adjacent to worker
+    const adjacent = getAdjacentPositions(worker.x, worker.y);
+    const isAdjacent = adjacent.some(pos => pos.x === x && pos.y === y);
+    
+    if (!isAdjacent) {
+        logMessage('Must build adjacent to worker');
+        return;
+    }
+    
+    if (getEntityAt(x, y)) {
+        logMessage('Position occupied');
+        return;
+    }
+    
+    // Re-check resources (they might have changed since entering build mode)
+    const player = gameState.players[gameState.currentPlayer - 1];
+    if (player.silver < stats.SilverCost || player.lumber < stats.LumberCost) {
+        logMessage('Insufficient resources');
+        gameState.buildMode = false;
+        gameState.buildStructureType = null;
+        updateUI();
+        return;
+    }
+    
+    // Deduct resources
+    player.silver -= stats.SilverCost;
+    player.lumber -= stats.LumberCost;
+    
+    // Create structure
+    const structure = {
+        id: nextEntityId++,
+        type: structureType,
+        player: gameState.currentPlayer,
+        x: x,
+        y: y,
+        hp: Math.floor(stats.HP / 2), // Start with 50% HP
+        maxHp: stats.HP,
+        action: 'Building',
+        buildProgress: 0,
+        productionQueue: [],
+        productionProgress: 0,
+        readyUnits: []
+    };
+    
+    gameState.structures.push(structure);
+    
+    // Assign worker to build
+    worker.action = 'Building';
+    worker.actionTarget = structure;
+    worker.movementBeforeBuild = worker.movementLeft; // Save for tactical retreat
+    worker.movementLeft = 0; // Worker can't move while building
+    
+    logMessage(`Started building ${structureType} at (${x}, ${y})`);
+    
+    gameState.buildMode = false;
+    gameState.buildStructureType = null;
+    updateUI();
+}
+
+// Find incomplete structures adjacent to a position
+function findAdjacentIncompleteStructures(x, y) {
+    const adjacent = getAdjacentPositions(x, y);
+    const incompleteStructures = [];
     
     for (const pos of adjacent) {
-        if (isValidPosition(pos.x, pos.y) && !getEntityAt(pos.x, pos.y)) {
-            player.silver -= stats.SilverCost;
-            player.lumber -= stats.LumberCost;
-            
-            const structure = {
-                id: nextEntityId++,
-                type: structureType,
-                player: gameState.currentPlayer,
-                x: pos.x,
-                y: pos.y,
-                hp: 1,
-                maxHp: stats.HP,
-                action: 'Building',
-                buildProgress: 0,
-                productionQueue: [],
-                productionProgress: 0,
-                readyUnits: []
-            };
-            
-            gameState.structures.push(structure);
-            entity.action = 'Building';
-            entity.actionTarget = structure;
-            
-            logMessage(`Started building ${structureType} at (${pos.x}, ${pos.y})`);
-            updateUI();
-            return;
+        const entity = getEntityAt(pos.x, pos.y);
+        if (entity && entity.action === 'Building') {
+            const stats = gameState.stats[entity.type];
+            // Check if it's a structure that's incomplete
+            if (stats && stats.Type === 'Structure' && entity.buildProgress < stats.BuildTime) {
+                incompleteStructures.push(entity);
+            }
         }
     }
     
-    logMessage('No adjacent empty cell for building');
+    return incompleteStructures;
+}
+
+// Resume building an incomplete structure
+function resumeBuilding(structure) {
+    const worker = gameState.selectedEntity;
+    if (!worker || !structure) return;
+    
+    // Check if worker is actually adjacent
+    const adjacent = getAdjacentPositions(worker.x, worker.y);
+    const isAdjacent = adjacent.some(pos => pos.x === structure.x && pos.y === structure.y);
+    
+    if (!isAdjacent) {
+        logMessage('Worker must be adjacent to structure');
+        return;
+    }
+    
+    // Check if structure already has a worker building it
+    const existingBuilder = gameState.units.find(u => 
+        u.action === 'Building' && u.actionTarget && u.actionTarget.id === structure.id
+    );
+    
+    if (existingBuilder) {
+        logMessage('Another worker is already building this structure');
+        return;
+    }
+    
+    // Assign worker to build
+    worker.action = 'Building';
+    worker.actionTarget = structure;
+    worker.movementBeforeBuild = worker.movementLeft; // Save for tactical retreat
+    worker.movementLeft = 0; // Worker can't move while building
+    
+    logMessage(`Worker resumed building ${structure.type}`);
+    
+    // Clear resume construction mode if active
+    gameState.resumeConstructionMode = false;
+    
+    updateUI();
 }
 
 // Start production
@@ -444,12 +731,15 @@ function endTurn(event) {
         gameState.turnNumber++;
     }
     
-    // Reset movement for current player's units
+    // Reset movement for current player's units (except those currently building)
     const currentPlayerUnits = gameState.units.filter(u => u.player === gameState.currentPlayer);
     currentPlayerUnits.forEach(unit => {
         const stats = gameState.stats[unit.type];
-        if (stats) {
+        if (stats && unit.action !== 'Building') {
             unit.movementLeft = stats.Movement;
+        } else if (unit.action === 'Building') {
+            unit.movementLeft = 0; // Workers building cannot move
+            delete unit.movementBeforeBuild; // Clear stale movement data from previous turn
         }
     });
     
@@ -559,9 +849,29 @@ function processTurn() {
 // Stop current action
 function stopAction() {
     if (gameState.selectedEntity) {
-        gameState.selectedEntity.action = 'Idle';
-        gameState.selectedEntity.actionTarget = null;
-        logMessage(`${gameState.selectedEntity.type} stopped current action`);
+        const entity = gameState.selectedEntity;
+        const wasBuildingAction = entity.action === 'Building';
+        
+        entity.action = 'Idle';
+        entity.actionTarget = null;
+        
+        // If stopping building action, restore movement
+        if (wasBuildingAction) {
+            const stats = gameState.stats[entity.type];
+            if (entity.movementBeforeBuild !== undefined) {
+                // Same turn as building started - restore saved movement
+                entity.movementLeft = entity.movementBeforeBuild;
+                logMessage(`${entity.type} stopped building - movement restored (${entity.movementLeft})`);
+            } else if (stats && stats.Movement) {
+                // Turn boundary crossed - give full movement for this turn
+                entity.movementLeft = stats.Movement;
+                logMessage(`${entity.type} stopped building - full movement restored (${entity.movementLeft})`);
+            }
+            delete entity.movementBeforeBuild;
+        } else {
+            logMessage(`${entity.type} stopped current action`);
+        }
+        
         updateUI();
     }
 }
@@ -630,6 +940,21 @@ function handleRightClick(x, y) {
     const targetEntity = getEntityAt(x, y);
     const selected = gameState.selectedEntity;
     
+    // If in a pending mode and right-clicking a different friendly entity, cancel mode and select it
+    if ((gameState.moveMode || gameState.deployMode || gameState.buildMode || gameState.resumeConstructionMode) && targetEntity && targetEntity.player === gameState.currentPlayer) {
+        if (!selected || targetEntity.id !== selected.id) {
+            gameState.moveMode = false;
+            gameState.deployMode = false;
+            gameState.deployUnitType = null;
+            gameState.buildMode = false;
+            gameState.buildStructureType = null;
+            gameState.resumeConstructionMode = false;
+            selectEntity(targetEntity);
+            updateUI();
+            return;
+        }
+    }
+    
     // Nothing selected - right-click selects
     if (!selected) {
         if (targetEntity && targetEntity.player === gameState.currentPlayer) {
@@ -676,6 +1001,19 @@ function handleRightClick(x, y) {
             }
         }
         
+        // Click on incomplete structure - resume building
+        if (targetEntity && stats.CanBuild) {
+            const targetStats = gameState.stats[targetEntity.type];
+            if (targetStats && targetStats.Type === 'Structure' && targetEntity.action === 'Building') {
+                // Check if adjacent
+                const distance = Math.abs(selected.x - x) + Math.abs(selected.y - y);
+                if (distance <= 1) {
+                    resumeBuilding(targetEntity);
+                    return;
+                }
+            }
+        }
+        
         // Click on empty space - move
         if (!targetEntity && selected.movementLeft > 0) {
             handleMove(x, y);
@@ -706,9 +1044,34 @@ window.onload = initGame;
 
 // Add keyboard shortcuts
 document.addEventListener('keydown', (e) => {
-    // Escape key clears selection
+    // Don't trigger shortcuts if typing in an input/textarea
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+        return;
+    }
+    
+    // Escape key cancels current mode or clears selection
     if (e.key === 'Escape') {
-        clearSelection();
-        updateUI();
+        if (gameState.buildMode) {
+            logMessage('Build cancelled');
+            gameState.buildMode = false;
+            gameState.buildStructureType = null;
+            updateUI();
+        } else if (gameState.resumeConstructionMode) {
+            logMessage('Resume construction cancelled');
+            gameState.resumeConstructionMode = false;
+            updateUI();
+        } else if (gameState.deployMode) {
+            logMessage('Deploy cancelled');
+            gameState.deployMode = false;
+            gameState.deployUnitType = null;
+            updateUI();
+        } else if (gameState.moveMode) {
+            logMessage('Move cancelled');
+            gameState.moveMode = false;
+            updateUI();
+        } else if (gameState.selectedEntity) {
+            clearSelection();
+            updateUI();
+        }
     }
 });

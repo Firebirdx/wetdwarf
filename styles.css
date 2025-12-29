@@ -103,6 +103,18 @@ h1 {
     outline-offset: -2px;
 }
 
+.cell.build-target {
+    background: #6a5040;
+    outline: 1px dashed #aa8866;
+    outline-offset: -2px;
+}
+
+.cell.resume-target {
+    background: #6a6040;
+    outline: 2px dashed #ccaa44;
+    outline-offset: -2px;
+}
+
 .cell.has-resource {
     background: #4a4a2a;
 }
@@ -205,6 +217,15 @@ h1 {
 
 .end-turn-btn:hover {
     background: #6a4a9a;
+}
+
+.end-turn-btn.turn-blocked {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.end-turn-btn.turn-blocked:hover {
+    background: #5a3a8a; /* Don't change color on hover when blocked */
 }
 
 /* Stats Table */

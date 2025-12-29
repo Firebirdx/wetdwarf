@@ -33,6 +33,8 @@ function updateGrid() {
     // Pre-calculate reachable tiles once (not per cell)
     let reachableTiles = null;
     let deployablePositions = null;
+    let buildablePositions = null;
+    let resumableStructures = null;
     
     if (gameState.selectedEntity) {
         const selected = gameState.selectedEntity;
@@ -55,6 +57,29 @@ function updateGrid() {
                     deployablePositions.add(posKey(pos.x, pos.y));
                 }
             });
+        }
+        
+        // Show build zones if in build mode
+        if (gameState.buildMode && stats && stats.Type === 'Unit') {
+            buildablePositions = new Set();
+            const adjacent = getAdjacentPositions(selected.x, selected.y);
+            adjacent.forEach(pos => {
+                if (!getEntityAt(pos.x, pos.y)) {
+                    buildablePositions.add(posKey(pos.x, pos.y));
+                }
+            });
+        }
+        
+        // Show resumable structures if worker with CanBuild selected (indicates right-click availability)
+        // OR if in resume construction mode (button mode active)
+        if (stats && stats.Type === 'Unit' && stats.CanBuild) {
+            const incompleteStructures = findAdjacentIncompleteStructures(selected.x, selected.y);
+            if (incompleteStructures.length > 0) {
+                resumableStructures = new Set();
+                incompleteStructures.forEach(structure => {
+                    resumableStructures.add(posKey(structure.x, structure.y));
+                });
+            }
         }
     }
     
@@ -102,6 +127,16 @@ function updateGrid() {
         if (deployablePositions && deployablePositions.has(posKey(x, y))) {
             cell.classList.add('deploy-target');
         }
+        
+        // Show build zones (using pre-calculated positions)
+        if (buildablePositions && buildablePositions.has(posKey(x, y))) {
+            cell.classList.add('build-target');
+        }
+        
+        // Show resumable structures (using pre-calculated positions)
+        if (resumableStructures && resumableStructures.has(posKey(x, y))) {
+            cell.classList.add('resume-target');
+        }
     });
 }
 
@@ -131,7 +166,12 @@ function updateSidebar() {
         info += `<p>HP: ${entity.hp}/${entity.maxHp}</p>`;
         
         if (stats.Type !== 'Resource') {
-            info += `<p>Action: ${entity.action}</p>`;
+            // Show construction progress for structures being built
+            if (stats.Type === 'Structure' && entity.action === 'Building') {
+                info += `<p>Construction: ${entity.buildProgress}/${stats.BuildTime}</p>`;
+            } else {
+                info += `<p>Action: ${entity.action}</p>`;
+            }
             
             if (stats.Type === 'Unit') {
                 info += `<p>Movement: ${entity.movementLeft}/${stats.Movement}</p>`;
@@ -170,11 +210,12 @@ function updateSidebar() {
         let hasPrimaryAction = false;
         
         if (stats.Type === 'Unit' && entity.player === gameState.currentPlayer) {
-            // Move is primary action if unit has movement left
-            if (entity.movementLeft > 0 && !hasPrimaryAction) {
+            // Move is primary action if unit has movement left AND not currently building
+            const isBuilding = entity.action === 'Building';
+            if (entity.movementLeft > 0 && !isBuilding && !hasPrimaryAction) {
                 actions += '<button class="action-btn primary" onclick="startMoveMode()">Move</button>';
                 hasPrimaryAction = true;
-            } else if (entity.movementLeft > 0) {
+            } else if (entity.movementLeft > 0 && !isBuilding) {
                 actions += '<button class="action-btn" onclick="startMoveMode()">Move</button>';
             }
             
@@ -182,10 +223,17 @@ function updateSidebar() {
                 actions += '<button class="action-btn" onclick="startGathering()">Gather</button>';
             }
             
-            if (stats.CanBuild) {
+            // Resume Construction button if adjacent incomplete structures exist
+            if (stats.CanBuild && !isBuilding) {
+                const incompleteStructures = findAdjacentIncompleteStructures(entity.x, entity.y);
+                if (incompleteStructures.length > 0) {
+                    actions += '<button class="action-btn" onclick="startResumeConstructionMode()">Resume Construction</button>';
+                }
+                
+                // New building options - show BuildTime alongside costs
                 const buildables = Object.values(gameState.stats).filter(s => s.Type === 'Structure');
                 buildables.forEach(buildable => {
-                    actions += `<button class="action-btn" onclick="startBuilding('${buildable.Name}')">${buildable.Name} (${buildable.SilverCost}💰 ${buildable.LumberCost}🌲)</button>`;
+                    actions += `<button class="action-btn" onclick="startBuilding('${buildable.Name}')">${buildable.Name} (${buildable.SilverCost}💰 ${buildable.LumberCost}🌲 ${buildable.BuildTime}⏱)</button>`;
                 });
             }
             
@@ -211,6 +259,22 @@ function updateSidebar() {
                     }
                 });
             }
+        }
+        
+        // Incomplete structure - show demolish option
+        if (stats.Type === 'Structure' && entity.player === gameState.currentPlayer && entity.action === 'Building') {
+            actions += `<button class="action-btn" onclick="demolishStructure(gameState.structures.find(s => s.id === ${entity.id}))" style="background: #8a4a4a;">Demolish (Refund Resources)</button>`;
+        }
+        
+        // Add Cancel button if in any mode
+        if (gameState.buildMode) {
+            actions += '<button class="action-btn" onclick="cancelBuildMode()" style="background: #8a4a4a;">Cancel Build</button>';
+        } else if (gameState.resumeConstructionMode) {
+            actions += '<button class="action-btn" onclick="cancelResumeConstructionMode()" style="background: #8a4a4a;">Cancel Resume</button>';
+        } else if (gameState.deployMode) {
+            actions += '<button class="action-btn" onclick="cancelDeployMode()" style="background: #8a4a4a;">Cancel Deploy</button>';
+        } else if (gameState.moveMode) {
+            actions += '<button class="action-btn" onclick="cancelMoveMode()" style="background: #8a4a4a;">Cancel Move</button>';
         }
         
         actionsPanel.innerHTML = actions || '<p>No actions available</p>';
