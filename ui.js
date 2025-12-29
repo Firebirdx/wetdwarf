@@ -29,6 +29,33 @@ function updateUI() {
 // Update grid display
 function updateGrid() {
     const cells = document.querySelectorAll('.cell');
+    
+    // Pre-calculate reachable tiles once (not per cell)
+    let reachableTiles = null;
+    let deployablePositions = null;
+    
+    if (gameState.selectedEntity) {
+        const selected = gameState.selectedEntity;
+        const stats = gameState.stats[selected.type];
+        const shouldShowRange = gameState.moveMode || 
+            (stats && stats.Type === 'Unit' && selected.movementLeft > 0);
+        
+        if (shouldShowRange) {
+            reachableTiles = getReachableTiles(selected.x, selected.y, selected.movementLeft);
+        }
+        
+        // Pre-calculate deploy zones
+        if (gameState.deployMode) {
+            deployablePositions = new Set();
+            const adjacent = getAdjacentPositions(selected.x, selected.y);
+            adjacent.forEach(pos => {
+                if (!getEntityAt(pos.x, pos.y)) {
+                    deployablePositions.add(posKey(pos.x, pos.y));
+                }
+            });
+        }
+    }
+    
     cells.forEach(cell => {
         const x = parseInt(cell.dataset.x);
         const y = parseInt(cell.dataset.y);
@@ -64,31 +91,14 @@ function updateGrid() {
             }
         }
         
-        // Show move targets
-        if (gameState.selectedEntity) {
-            const selected = gameState.selectedEntity;
-            const stats = gameState.stats[selected.type];
-            
-            // Show range if: in move mode OR (unit selected with movement available)
-            const shouldShowRange = gameState.moveMode || 
-                (stats && stats.Type === 'Unit' && selected.movementLeft > 0);
-            
-            if (shouldShowRange) {
-                const distance = Math.abs(selected.x - x) + Math.abs(selected.y - y);
-                if (distance <= selected.movementLeft && !getEntityAt(x, y)) {
-                    cell.classList.add('move-target');
-                }
-            }
+        // Show move targets (using pre-calculated reachable tiles)
+        if (reachableTiles && reachableTiles.has(posKey(x, y))) {
+            cell.classList.add('move-target');
         }
         
-        // Show deploy zones
-        if (gameState.deployMode && gameState.selectedEntity) {
-            const selected = gameState.selectedEntity;
-            const adjacent = getAdjacentPositions(selected.x, selected.y);
-            const isAdjacent = adjacent.some(pos => pos.x === x && pos.y === y);
-            if (isAdjacent && !getEntityAt(x, y)) {
-                cell.classList.add('deploy-target');
-            }
+        // Show deploy zones (using pre-calculated positions)
+        if (deployablePositions && deployablePositions.has(posKey(x, y))) {
+            cell.classList.add('deploy-target');
         }
     });
 }
