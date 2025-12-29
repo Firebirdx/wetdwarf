@@ -37,6 +37,8 @@ function updateGrid() {
     if (gameState.selectedEntity) {
         const selected = gameState.selectedEntity;
         const stats = gameState.stats[selected.type];
+        
+        // Show movement range for units with movement
         const shouldShowRange = gameState.moveMode || 
             (stats && stats.Type === 'Unit' && selected.movementLeft > 0);
         
@@ -44,8 +46,8 @@ function updateGrid() {
             reachableTiles = getReachableTiles(selected.x, selected.y, selected.movementLeft);
         }
         
-        // Pre-calculate deploy zones
-        if (gameState.deployMode) {
+        // Show deploy zones if structure has ready units OR in deploy mode
+        if (stats && stats.Type === 'Structure' && selected.readyUnits && selected.readyUnits.length > 0) {
             deployablePositions = new Set();
             const adjacent = getAdjacentPositions(selected.x, selected.y);
             adjacent.forEach(pos => {
@@ -215,6 +217,23 @@ function updateSidebar() {
     } else {
         selectionInfo.innerHTML = '<p>Click a unit or structure to select it</p>';
         actionsPanel.innerHTML = '<p>No unit selected</p>';
+    }
+    
+    // Update End Turn button state
+    const endTurnBtn = document.getElementById('end-turn-btn');
+    const turnWarning = document.getElementById('turn-warning');
+    
+    // Safety check - if DOM elements don't exist, skip
+    if (!endTurnBtn || !turnWarning) return;
+    
+    if (hasUndeployedUnits()) {
+        // Don't use disabled attribute - it prevents all click events including shift-click
+        // Instead use CSS to make it look/feel disabled
+        endTurnBtn.classList.add('turn-blocked');
+        turnWarning.innerHTML = 'Deploy all ready units before ending turn<br><span style="font-size: 10px; color: #aaa;">(Shift+Click to force end turn)</span>';
+    } else {
+        endTurnBtn.classList.remove('turn-blocked');
+        turnWarning.textContent = '';
     }
 }
 

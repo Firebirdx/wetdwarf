@@ -252,6 +252,7 @@ function handleCellClick(x, y) {
     if (entity && (entity.player === gameState.currentPlayer || entity.type === 'Resource')) {
         selectEntity(entity);
     } else {
+        // Clicking empty space or enemy - clear selection
         clearSelection();
     }
     
@@ -421,7 +422,20 @@ function startProduction(unitType) {
 }
 
 // Process turn
-function endTurn() {
+function endTurn(event) {
+    // Check if shift key is held (escape hatch for stuck button)
+    const forceEndTurn = event && event.shiftKey;
+    
+    // Prevent ending turn if there are undeployed units (unless forced)
+    if (!forceEndTurn && hasUndeployedUnits()) {
+        logMessage('Cannot end turn - deploy all ready units first (or Shift+Click to force)');
+        return;
+    }
+    
+    if (forceEndTurn && hasUndeployedUnits()) {
+        logMessage('Force ending turn with undeployed units');
+    }
+    
     processTurn();
     
     // Switch player
@@ -442,6 +456,30 @@ function endTurn() {
     clearSelection();
     updateUI();
     logMessage(`--- Player ${gameState.currentPlayer} Turn ${gameState.turnNumber} ---`);
+}
+
+// Check if current player has undeployed units
+function hasUndeployedUnits() {
+    const currentPlayerStructures = gameState.structures.filter(s => s.player === gameState.currentPlayer);
+    return currentPlayerStructures.some(structure => 
+        structure.readyUnits && structure.readyUnits.length > 0
+    );
+}
+
+// Utility: Clean up any invalid ready units (safety measure)
+// Call this if button seems stuck and Shift+Click doesn't work
+function cleanupInvalidReadyUnits() {
+    gameState.structures.forEach(structure => {
+        if (!structure.readyUnits) return;
+        
+        // Remove unit types that no longer exist in stats
+        structure.readyUnits = structure.readyUnits.filter(unitType => 
+            gameState.stats[unitType] !== undefined
+        );
+    });
+    
+    logMessage('Cleaned up invalid ready units');
+    updateUI();
 }
 
 // Process turn actions
@@ -543,14 +581,6 @@ function deployUnit(x, y) {
     const structure = gameState.selectedEntity;
     if (!structure || !gameState.deployMode || !gameState.deployUnitType) return;
     
-    // Validate unit type still exists
-    if (!gameState.stats[gameState.deployUnitType]) {
-        logMessage(`Error: ${gameState.deployUnitType} no longer exists in stats`);
-        gameState.deployMode = false;
-        gameState.deployUnitType = null;
-        return;
-    }
-    
     // Check if position is adjacent to structure
     const adjacent = getAdjacentPositions(structure.x, structure.y);
     const isAdjacent = adjacent.some(pos => pos.x === x && pos.y === y);
@@ -562,6 +592,20 @@ function deployUnit(x, y) {
     
     if (getEntityAt(x, y)) {
         logMessage('Position occupied');
+        return;
+    }
+    
+    // Validate unit type still exists
+    if (!gameState.stats[gameState.deployUnitType]) {
+        logMessage(`Error: ${gameState.deployUnitType} no longer exists in stats - removing from queue`);
+        // Remove from ready queue even if stats missing (prevents stuck button)
+        const index = structure.readyUnits.indexOf(gameState.deployUnitType);
+        if (index > -1) {
+            structure.readyUnits.splice(index, 1);
+        }
+        gameState.deployMode = false;
+        gameState.deployUnitType = null;
+        updateUI();
         return;
     }
     
@@ -659,3 +703,12 @@ function logMessage(message) {
 
 // Initialize on load
 window.onload = initGame;
+
+// Add keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    // Escape key clears selection
+    if (e.key === 'Escape') {
+        clearSelection();
+        updateUI();
+    }
+});
