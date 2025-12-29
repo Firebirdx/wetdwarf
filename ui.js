@@ -65,11 +65,19 @@ function updateGrid() {
         }
         
         // Show move targets
-        if (gameState.moveMode && gameState.selectedEntity) {
+        if (gameState.selectedEntity) {
             const selected = gameState.selectedEntity;
-            const distance = Math.abs(selected.x - x) + Math.abs(selected.y - y);
-            if (distance <= selected.movementLeft && !getEntityAt(x, y)) {
-                cell.classList.add('move-target');
+            const stats = gameState.stats[selected.type];
+            
+            // Show range if: in move mode OR (unit selected with movement available)
+            const shouldShowRange = gameState.moveMode || 
+                (stats && stats.Type === 'Unit' && selected.movementLeft > 0);
+            
+            if (shouldShowRange) {
+                const distance = Math.abs(selected.x - x) + Math.abs(selected.y - y);
+                if (distance <= selected.movementLeft && !getEntityAt(x, y)) {
+                    cell.classList.add('move-target');
+                }
             }
         }
         
