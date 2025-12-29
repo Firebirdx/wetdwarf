@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTS Board Game Prototype</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>RTS Board Game Prototype</h1>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('map')">Map</button>
+            <button class="tab" onclick="switchTab('stats')">Stats CSV</button>
+            <button class="tab" onclick="switchTab('info')">Game Info</button>
+        </div>
+        
+        <!-- Map Tab -->
+        <div id="map-tab" class="tab-content active">
+            <div class="game-layout">
+                <div class="board-container">
+                    <div id="grid" class="grid"></div>
+                </div>
+                
+                <div class="sidebar">
+                    <div class="info-section">
+                        <h3>Turn: <span id="turn-number">1</span></h3>
+                        <h3>Current Player: <span id="current-player">Player 1 (Dwarf)</span></h3>
+                    </div>
+                    
+                    <div class="info-section">
+                        <h3>Resources</h3>
+                        <div class="resources">
+                            <div class="resource">💰 <span id="silver">100</span></div>
+                            <div class="resource">🌲 <span id="lumber">100</span></div>
+                        </div>
+                    </div>
+                    
+                    <div class="info-section">
+                        <h3>Selection</h3>
+                        <div id="selection-info">
+                            <p>Click a unit or structure to select it</p>
+                        </div>
+                    </div>
+                    
+                    <div class="info-section">
+                        <h3>Actions</h3>
+                        <div id="actions-panel">
+                            <p>No unit selected</p>
+                        </div>
+                    </div>
+                    
+                    <div class="info-section">
+                        <button class="end-turn-btn" onclick="endTurn()">End Turn</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Stats CSV Tab -->
+        <div id="stats-tab" class="tab-content">
+            <div class="csv-editor">
+                <h3>Unit & Structure Stats</h3>
+                <p style="margin-bottom: 10px; color: #aaa;">Edit values directly in table. Changes saved when you click "Save Stats".</p>
+                
+                <div style="margin-bottom: 15px;">
+                    <button class="action-btn" onclick="saveStatsFromTable()">Save Stats</button>
+                    <button class="action-btn" onclick="addNewRow()">Add Row</button>
+                    <button class="action-btn" onclick="resetDefaultStats()">Reset to Defaults</button>
+                    <button class="action-btn" onclick="downloadCSV()">Download CSV</button>
+                    <label class="action-btn" style="cursor: pointer;">
+                        Load CSV
+                        <input type="file" id="csv-file-input" accept=".csv" style="display: none;" onchange="loadCSVFromFile()">
+                    </label>
+                </div>
+                
+                <div id="stats-table-container" style="overflow-x: auto; max-height: 600px; overflow-y: auto;">
+                    <table id="stats-table">
+                        <thead>
+                            <tr id="stats-header"></tr>
+                        </thead>
+                        <tbody id="stats-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Game Info Tab -->
+        <div id="info-tab" class="tab-content">
+            <div class="game-info">
+                <h3>Game Log</h3>
+                <div id="game-log" class="log"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+    <script src="ui.js"></script>
+</body>
+</html>
