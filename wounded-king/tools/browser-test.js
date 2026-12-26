@@ -1,0 +1,34 @@
+// Plays whole games through the real page with random clicks. node tools/browser-test.js [games] [people] [width]
+const path = require('path'), fs = require('fs'), http = require('http'), { chromium } = require('playwright');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, root = path.join(__dirname, '..');
+const server = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url)); if (!TYPES[path.extname(f)] || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)]); r.end(fs.readFileSync(f)); });
+const games = +process.argv[2] || 1, people = +process.argv[3] || 4, width = +process.argv[4] || 1280, shots = process.argv[5];
+(async () => {
+  await new Promise(r => server.listen(0, r)); const url = process.env.FILE ? 'file://' + path.join(root, 'index.html') : `http://localhost:${server.address().port}/`;
+  const b = await chromium.launch(); let failed = 0;
+  await Promise.all(Array.from({ length: games }, async (_, g) => {
+    const p = await b.newPage({ viewport: { width, height: width < 600 ? 800 : 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && errs.push(m.text()));
+    await p.goto(url, { waitUntil: 'load' });
+    // Set once, after loading: writing during load on a file:// page races with the browser restoring its storage.
+    await p.evaluate(() => localStorage.setItem('wounded-king.prefs', '{"quick":true}')); await p.reload({ waitUntil: 'load' });
+    for (let i = 0; i < 4; i++) await p.click(`[data-kind="${i},${i < people ? 0 : 1}"]`);
+    if (shots) await p.screenshot({ path: `${shots}/setup-${width}.png`, fullPage: true });
+    await p.click('[data-do=start]'); const marks = [2, 45, 100]; let steps = 0, reloaded = false, over = false, wide = 0; const seen = {};
+    for (const end = Date.now() + 110e3; Date.now() < end && !errs.length;) {
+      const r = await p.evaluate(() => {
+        const d = document.getElementById('modal'), pick = a => a[Math.floor(Math.random() * a.length)], out = { w: document.documentElement.scrollWidth - innerWidth };
+        if (d.open) { const t = d.querySelector('h2').textContent, o = [...d.querySelectorAll('button[data-id]:not(:disabled)')]; out.title = t; out.over = /^The King is healed|^The land is dead/.test(t); if (!out.over) out.click = () => 0, pick(o).setAttribute('data-hit', '1'); out.kind = 'modal'; }
+        else { const o = [...document.querySelectorAll('[data-act]:not(:disabled), .cell.fog.can')]; const q = o.filter(x => /quest|strike|deed|use|give|beg|question/.test(x.dataset.act || '')); const c = q.length && Math.random() < .7 ? pick(q) : pick(o); if (c) { c.setAttribute('data-hit', '1'); out.kind = 'act'; } }
+        delete out.click; return out;
+      });
+      wide = Math.max(wide, r.w); if (r.over) { over = true; if (shots) await p.screenshot({ path: `${shots}/end-${width}.png` }); break; }
+      if (shots && r.title && !seen[r.title] && Object.keys(seen).length < 30) { seen[r.title] = 1; await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/m${width}-${Object.keys(seen).length}.png` }); }
+      if (shots && r.kind === 'act' && steps >= (marks[0] ?? 1e9)) await p.screenshot({ path: `${shots}/t${width}-${marks.shift()}.png`, fullPage: true });
+      if (r.kind) { steps++; await p.evaluate(() => document.querySelector('[data-hit]')?.click()); } else await p.waitForTimeout(30);
+      if (steps >= 25 && !reloaded) { reloaded = true; const day = () => p.evaluate(() => document.querySelector('.top > b')?.textContent); const was = await day(); await p.reload({ waitUntil: 'domcontentloaded' }); const had = await p.evaluate(() => localStorage.getItem('wounded-king.save')); if (!await p.$('[data-do=resume]')) { errs.push('no saved game to resume; storage holds ' + String(had).slice(0, 200) + ' page shows ' + await p.evaluate(() => document.body.innerText.slice(0, 80))); break; } await p.click('[data-do=resume]'); await p.waitForTimeout(200); const now = await day(); const [x, y] = [was, now].map(t => +(t || '').slice(4)); if (!(y === x || y === x - 1)) errs.push(`resumed on ${now}, was ${was}`); /* a night's announcement may be shown again */ } // the save must survive a reload
+    }
+    if (!over || errs.length || wide > 0) failed++;
+    console.log(`game ${g + 1}: ${over ? 'finished' : 'NOT finished'}, ${steps} clicks, sideways overflow ${wide}px, errors: ${errs.slice(0, 2).join(' | ') || 'none'}`); await p.close();
+  }));
+  await b.close(); server.close(); process.exit(failed ? 1 : 0);
+})();
