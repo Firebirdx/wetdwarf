@@ -80,7 +80,7 @@
     strength(h, sign, { bout = false } = {}) {
       const one = s => {
         const parts = [`${D.STATS[s].name} ${h[s]}`]; let n = h[s];
-        if (this.has(h, 'noon') && !h.once.noon) { n++; parts.push('morning sun 1'); }
+        if (this.has(h, 'noon') && !h.once.noon && this.S.active === h.i) { n++; parts.push('morning sun 1'); }
         if (bout && this.isFoe(h)) { n += CFG.betrayerDice; parts.push(`Klingsor ${CFG.betrayerDice}`); }
         for (const o of this.allies(h)) if (!this.isFoe(h)) { const k = this.has(o, 'lend') ? 2 : 1; n += k; parts.push(`${o.name} ${k}`); }
         const from = h.items.filter(r => r.s === s);
@@ -133,7 +133,7 @@
     }
     async fall(h) {
       if (this.has(h, 'undying') && !h.usedGirdle) { h.usedGirdle = true; h.vigor = 2; this.log(`The green girdle holds: ${h.name} stands back up.`, 'good'); return; }
-      const S = this.S; S.stats.falls++; h.vigor = h.max; h.actions = 0;
+      const S = this.S; S.stats.falls++; h.vigor = h.max; h.actions = 0; h.once.fell = true;
       if (this.isFoe(h)) {
         const near = this.allies(h).sort((a, b) => a.items.length - b.items.length);
         for (const r of h.items.splice(0)) { const o = near.find(o => o.items.length < CFG.carry); if (o) { o.items.push(r); this.log(`${o.name} picks up ${r.name}.`, 'good'); } else S.fortune.push('i:' + r.id); }
@@ -177,7 +177,7 @@
     }
     itemText(r) { const n = r.n || 1; return `${n > 1 ? n + ' ' : ''}${D.STATS[r.s].name}${n > 1 ? 's' : ''}. ${r.text || ''}`.trim(); }
 
-    strikeOut(q) { const S = this.S; if (S.struck.includes(q)) return; S.struck.push(q); S.visions = S.visions.filter(v => v !== q); this.log(`It is certain: “${Qtext(q)}” is not the Question.`, 'good'); }
+    strikeOut(q) { const S = this.S; if (S.struck.includes(q)) return; S.struck.push(q); if (!S.claims.some(c => c.q === q)) S.visions = S.visions.filter(v => v !== q); /* a claimed one stays, or the falling count would prove a lie */ this.log(`It is certain: “${Qtext(q)}” is not the Question.`, 'good'); }
     async strike() { // one false Question is struck out for everyone, preferring news to the table
       const S = this.S, pool = [...D.QUESTIONS.keys()].filter(i => i !== S.truth && !S.struck.includes(i));
       if (!pool.length) return this.waste(-1, 'A grace unlooked for');
@@ -260,7 +260,6 @@
       } else {
         const d = this.strength(h, o.s), left = Math.max(0, o.n - d.auto);
         if (d.sign !== o.s) h.once.witfor = true;
-        h.once.noon = true;
         let dice = left ? this.roll(d.n) : [], note = d.from.length ? `${d.from.map(r => r.name).join(', ')}: ${d.auto}. ` : '';
         if (hits(dice) < left && d.sign === 'cup' && this.has(h, 'rerollCup') && !h.once.rerollCup) { h.once.rerollCup = true; dice = this.roll(d.n); note += 'Guileless: rolled again. '; }
         win = hits(dice) >= left;
@@ -269,6 +268,7 @@
         }
         await this.show({ kind: 'roll', title: win ? 'The trial is won' : 'The trial is lost', text: `${card.name}: needed ${o.n}. ${note}${dice.length ? `The dice gave ${hits(dice)}.` : 'No need to roll.'}`, dice, win, hero: h.i });
       }
+      h.once.noon = true;
       this.log(`${h.name} ${win ? 'wins' : 'fails'}: ${card.name}.`, win ? 'good' : 'bad');
       if (win) {
         S.stats.won++; if (tile && tile.def === card) tile.done = true;
@@ -332,7 +332,7 @@
       const S = this.S; S.stats.bouts++; h.once.bout = true;
       const a = this.strength(h, 'sword', { bout: true }), b = this.strength(o, 'sword', { bout: true });
       const ra = this.roll(a.n), rb = this.roll(b.n), ha = h.sureBout ? 99 : hits(ra) + a.auto, hb = hits(rb) + b.auto;
-      h.once.noon = true; o.once.noon = true;
+      h.once.noon = true;
       const win = ha > hb ? h : hb > ha ? o : null, lose = win === h ? o : h;
       await this.show({ kind: 'bout', title: win ? `${win.name} wins the bout` : 'Neither gives ground', text: h.sureBout ? 'The bleeding lance does not miss.' : `${h.name} ${ha}, ${o.name} ${hb}.`, dice: ra, dice2: rb, names: [h.name, o.name], win: win ? win.i : null });
       h.sureBout = false;
@@ -488,12 +488,12 @@
     async turn(h) {
       const S = this.S; S.active = h.i;
       if (h.skip) { h.skip--; this.log(`${h.name} is still licking wounds, and loses the turn.`); return; }
-      h.actions = CFG.actions;
+      h.actions = CFG.actions; h.once.fell = false;
       if (this.tileOf(h).id === 'camelot' && !this.isFoe(h)) this.heal(h, 1);
       await this.show({ kind: 'turn', hero: h.i });
       for (;;) {
         const opts = this.options(h);
-        if (!h.actions && opts.length === 1) break; // nothing left but ending the turn
+        if (h.once.fell || !h.actions && opts.length === 1) break; // fallen, or nothing left but ending the turn
         const id = await this.ask(h, { kind: 'action', title: `${h.name}’s turn`, options: opts });
         if (id === 'end') break;
         const o = opts.find(o => o.id === id), [k, arg] = id.split(':');
@@ -541,15 +541,16 @@
     async night(watch) {
       const S = this.S, e = S.omen; let ok;
       if (S.exposed === null) {
-        const gone = watch.filter(w => w.state !== 'awake'), keeper = watch.some(w => w.state === 'awake' && this.has(S.heroes[w.i], 'vigil'));
-        ok = S.foreseen || gone.length === 0 || (gone.length === 1 && keeper);
-        S.nights.push({ round: S.round, ok, watch, keeper, foreseen: S.foreseen });
+        const gone = watch.filter(w => w.state !== 'awake'), keeper = watch.find(w => this.has(S.heroes[w.i], 'vigil'));
+        ok = S.foreseen || gone.length === 0 || (gone.length === 1 && gone[0].state === 'slept' && !!keeper && gone[0] !== keeper);
+        S.nights.push({ round: S.round, ok, watch, keeper: keeper ? keeper.i : null, foreseen: S.foreseen });
         this.log(`Night ${S.round}, ${e.name}: ${ok ? 'the watch held.' : 'the watch was broken.'}`, ok ? 'good' : 'bad');
       } else if (S.foreseen) ok = true;
       else { // no more secrets: someone must bleed
         const L = S.heroes[S.leader];
         const id = await this.ask(L, { kind: 'bleed', title: e.name, text: 'There is no watch to trust or doubt now. One hero may lose 1 Vigor to hold the night, or it ends badly.', good: e.good, bad: e.bad, options: [...this.company().map(o => ({ id: 'h' + o.i, label: `${o.name} holds the night`, hint: `${o.vigor} of ${o.max} Vigor` })), { id: 'no', label: 'Let it come' }] });
-        ok = id !== 'no'; if (ok) await this.wound(S.heroes[+id[1]], 1, 'holding the night', true);
+        ok = id !== 'no';
+        if (ok) { const o = S.heroes[+id[1]]; o.vigor--; this.log(`${o.name} loses 1 Vigor (holding the night).`, 'bad'); if (o.vigor <= 0) await this.fall(o); } // given freely, so not a wound
       }
       await this.show({ kind: 'night', title: ok ? 'The night is held' : 'The night goes badly', text: ok ? e.held : e.broken, ok, omen: e.id, watchers: S.exposed === null ? watch.map(w => w.i) : null, effects: ok ? e.good : e.bad });
       await this.fx(ok ? e.good : e.bad, null, e.name);

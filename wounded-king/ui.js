@@ -97,7 +97,7 @@
     const k = t.def.kind;
     if (k === 'home') return 'Safe ground.';
     if (k === 'grail') return 'Three heroes here must lay down a Sword, a Candle and a Cup, one each.';
-    if (k === 'wild') return t.withered ? 'Withered. There is nothing left to find.' : t.searched === G.S.round ? 'Searched today.' : 'Search for items and encounters, once a day.';
+    if (k === 'wild') return t.withered && !(req && G.canSearch(G.S.heroes[req.player], t)) ? 'Withered. There is nothing left to find.' : t.searched === G.S.round ? 'Searched today.' : 'Search for items and encounters, once a day.';
     return t.done ? 'The trial here is won.' : '';
   }
   function marks(t) {
@@ -123,7 +123,7 @@
     const S = G.S, e = S.omen; if (!e) return '';
     const held = S.exposed === null ? 'If every watcher stays awake' : 'If one hero loses 1 Vigor for it';
     return `<section class="omen"><div><h2>${esc(e.name)}</h2><p>${esc(e.text)}</p></div><div class="ends"><p><b>${held}:</b> ${fxText(e.good).toLowerCase().replaceAll('renown', 'Renown').replaceAll('vigor', 'Vigor').replaceAll('waste', 'Waste').replaceAll('question', 'Question')}</p><p><b>If not:</b> ${fxText(e.bad).toLowerCase().replaceAll('vigor', 'Vigor').replaceAll('waste', 'Waste')}</p></div>
-      ${S.resting !== null ? `<p class="who">${esc(S.heroes[S.leader].name)} leads today. ${esc(S.heroes[S.resting].name)} rests; ${esc(list(S.heroes.filter(h => h.i !== S.resting).map(h => h.name)))} stand watch tonight.</p>` : ''}</section>`;
+      ${S.exposed !== null ? `<p class="who">${esc(S.heroes[S.leader].name)} leads today.</p>` : S.resting !== null ? `<p class="who">${esc(S.heroes[S.leader].name)} leads today. ${esc(S.heroes[S.resting].name)} rests; ${esc(list(S.heroes.filter(h => h.i !== S.resting).map(h => h.name)))} stand watch tonight.</p>` : ''}</section>`;
   }
   function act() {
     const S = G.S; if (S.active === null) return '';
@@ -145,7 +145,7 @@
   function company() {
     const S = G.S;
     return `<section class="panel"><h2>The company</h2>${S.heroes.map(h => { const d = h.def, foe = G.isFoe(h);
-      return `<details class="who-row" data-key="h${h.i}" ${open.has('h' + h.i) ? 'open' : ''}><summary>${shield(h.id)}<div><div class="line"><b>${esc(h.name)}</b><span class="hearts" aria-label="${h.vigor} of ${h.max} Vigor">${Array.from({ length: h.max }, (_, i) => icon('vigor').replace('i-vigor', i < h.vigor ? 'i-vigor' : 'i-vigor lost')).join('')}</span></div><div class="line small"><span class="muted">${foe ? 'The betrayer' : `Level ${h.level}, ${h.renown} Renown`}${h.player && !h.bot ? ' · ' + esc(h.player) : ''}</span><span class="stats small">${Object.keys(D.STATS).map(s => `<span>${icon(s, D.STATS[s].name)} ${h[s]}</span>`).join('')}</span></div></div>
+      return `<details class="who-row" data-key="h${h.i}" ${open.has('h' + h.i) ? 'open' : ''}><summary>${shield(h.id)}<div><div class="line"><b>${esc(h.name)}</b><span class="hearts" aria-label="${h.vigor} of ${h.max} Vigor">${Array.from({ length: h.max }, (_, i) => icon('vigor').replace('i-vigor', i < h.vigor ? 'i-vigor' : 'i-vigor lost')).join('')}</span></div><div class="line small"><span class="muted">${foe ? 'The betrayer' : `Level ${h.level}, ${h.renown} Renown`}${h.player && !h.bot ? ' · ' + esc(h.player) : ''}</span><span class="stats small">${Object.keys(D.STATS).map(s => { const kit = h.items.filter(r => r.s === s).reduce((n, r) => n + G.worth(h, r, s), 0); return `<span title="${D.STATS[s].name}: ${h[s]} dice${kit ? `, and ${kit} sure from items` : ''}">${icon(s, D.STATS[s].name)} ${h[s]}${kit ? `<b class="kit">+${kit}</b>` : ''}</span>`; }).join('')}</span></div></div>
         <div class="chips">${h.items.map(r => `<span class="${r.cursed ? 'curse' : ''}">${worth(r)} ${esc(r.name)}</span>`).join('') || '<em class="muted">Carries nothing</em>'}</div></summary>
         <dl><dt>${esc(d.trait.name)}</dt><dd>${esc(d.trait.text)}</dd>${['power', 'deed'].map(k => `<dt>${esc(d[k].name)} <span class="muted">(${h.gained.includes(k) ? (k === 'deed' ? (h.deedUsed ? 'used' : 'ready, once') : 'gained') : 'not yet gained'})</span></dt><dd>${esc(d[k].text)}</dd>`).join('')}${h.items.filter(r => r.text).map(r => `<dt>${esc(r.name)}</dt><dd>${esc(r.text)}</dd>`).join('')}</dl></details>`; }).join('')}</section>`;
   }
@@ -173,7 +173,7 @@
   const rules = () => modal(`${H('How to play')}<div class="rules">
     <p>The Fisher King is wounded, and his land is dying with him. Find his castle, <b>Corbenic</b>, and ask the one Question that heals him before the Waste reaches ${CFG.wasteMax}. One of you is secretly sworn to the sorcerer Klingsor, knows the true Question, and wins if the land dies.</p>
     <h3>Your turn: ${CFG.actions} actions</h3><ul><li><b>Ride</b> one tile. Finding a new tile ends your riding for the turn.</li><li><b>Attempt a trial</b>, or <b>search</b> wild land for items.</li><li>On a shared tile, giving and asking for items is free. Carry up to ${CFG.carry}. Cursed items cannot be given away.</li><li>A hero with no Vigor left <b>falls</b>: back to Camelot, and the Waste rises by 1.</li></ul>
-    <h3>${icon('sword')} Sword, ${icon('candle')} Candle, ${icon('cup')} Cup</h3><p>A trial needs a number of one sign. Each matching item you carry is a sure success. Then roll dice equal to your own Sword, Candle or Cup, plus one for each companion here. Every 4, 5 or 6 is a success.</p>
+    <h3>${icon('sword')} Sword, ${icon('candle')} Candle, ${icon('cup')} Cup</h3><p>A trial needs a number of one sign. Each matching item you carry is a sure success, and they stack: that is the <b class="kit">+2</b> beside a hero’s number. Then roll dice equal to your own Sword, Candle or Cup, plus one for each companion here. Every 4, 5 or 6 is a success.</p>
     <h3>${icon('vision')} Visions</h3><p>Holy places show the winner, and nobody else, one false Question. They tell the company what they saw. They may lie. There are four false Questions but only ${CFG.visions} visions.</p>
     <h3>The watch</h3><p>Each dawn the leader sends one hero to rest and recover ${CFG.rest} Vigor. The others stand watch, each deciding in secret as their turn ends. If one lets the dark in, the night goes badly. The wounded may simply nod off, and only they will know.</p>
     <h3>The Door of Corbenic</h3><p>To ask, three heroes there lay down a Sword, a Candle and a Cup, one each. Any of them can refuse, and the Door opens once a day. A wrong Question costs ${CFG.wrongQuestion} Waste, but <b>it exposes the betrayer</b>, who then hunts you in the open.</p>

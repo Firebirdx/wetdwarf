@@ -15,12 +15,10 @@
       let night = 1;
       for (const n of S.nights) {
         if (n.foreseen) continue; // tells nobody anything
-        let hold = 1, sleepers = 0;
-        for (const w of n.watch) {
-          const awake = w.i === me.i ? +(w.state === 'awake') : (1 - w.missing / 6) * (w.i === s ? 1 - SABOTAGE : 1); // SABOTAGE is an average guess
-          hold *= awake; sleepers += 1 - awake;
-        }
-        if (n.keeper) hold = Math.min(1, hold + 0.5 * sleepers * (1 - hold)); // rough allowance for Dindrane's vigil
+        // How likely each watcher was to stay awake, or to nod off. A bot knows for certain only about itself. SABOTAGE is an average guess.
+        const odds = n.watch.map(w => { const stood = w.i === s ? 1 - SABOTAGE : 1; return w.i === me.i ? { awake: +(w.state === 'awake'), slept: +(w.state === 'slept') } : { awake: stood * (1 - w.missing / 6), slept: stood * w.missing / 6 }; });
+        const all = odds.map(o => o.awake); let hold = all.reduce((a, b) => a * b, 1);
+        if (n.keeper !== null) n.watch.forEach((w, i) => { if (w.i !== n.keeper) hold += odds[i].slept * all.reduce((a, b, j) => j === i ? a : a * b, 1); }); // Dindrane's vigil covers one sleeper
         night *= n.ok ? hold : 1 - hold;
       }
       night = Math.max(night, 1e-6);

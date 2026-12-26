@@ -109,6 +109,7 @@ button.plain { background: none; text-decoration: underline; text-underline-offs
 .ways { display: grid; gap: 3px; margin-top: 4px; font-size: 16px; }
 .side { display: grid; gap: 12px; }
 @media (min-width: 981px) and (min-height: 640px) { .field { position: sticky; top: 10px; } }
+.kit { color: #a9e0a2; margin-inline-start: 2px; } dialog:not(.dark) .kit { color: #2f7a43; }
 .side h2 { font-size: 23px; margin-bottom: 6px; }
 .qs { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .qs li { line-height: 1.22; padding-left: 14px; border-left: 4px solid var(--gold); }
