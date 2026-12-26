@@ -19,7 +19,7 @@ The Fisher King lies wounded and his land is dying with him. In the legend Perci
 fails because he does not ask the right question. The company must find Corbenic, work out which of five Questions
 heals the King, and ask it. One hero is secretly sworn to Klingsor. (He is Wolfram's magician from *Parzival*; making him the Grail's enemy is Wagner's idea.)
 
-## Rules (v3)
+## Rules (v4)
 The numbers live in `CFG` at the top of `data.js`.
 
 **Three signs run everything: Sword, Candle, Cup.** They are a hero's three stats, what a trial tests, what an item adds, and what the Door demands.
@@ -29,7 +29,7 @@ The numbers live in `CFG` at the top of `data.js`.
 **A day.** Dawn shows an omen with a good side and a bad side. The day's leader (it rotates) names one hero to **rest**, who recovers 2 Vigor.
 Each hero takes a turn. The three who are not resting stand watch.
 
-**A turn: 3 actions.** Ride one tile. Discovering a new tile ends your riding for the turn. Attempt a trial. Search a wild tile (once a day, unless it has withered). Accuse. Ask the Question.
+**A turn: 3 actions.** Ride up to 2 tiles over known land, or 1 tile into the unknown. Discovering a new tile ends your riding for the turn. Attempt a trial. Search a wild tile (once a day, unless it has withered). Accuse. Ask the Question.
 Giving, asking for and using items is free with someone on your tile. Cursed items cannot be given away.
 A hero with no Vigor left falls: back to Camelot, and the Waste rises by 1.
 
@@ -48,8 +48,10 @@ A wrong Question costs Waste, is known to be false, and **exposes the betrayer**
 
 **Accusing.** 1 action. The accuser and one of the two others condemns. Right: exposed and driven back to Camelot. Wrong: Waste +2.
 
-**Exposed.** The betrayer drops everything and hunts: ride, strike once a turn, or spend 2 actions blighting the land for 1 Waste. The winner of a bout
-deals 2 wounds or takes an item. A loyal winner can instead make the betrayer confess whether one vision they reported was a lie. Nights no longer have a watch: one hero must bleed for 1 Vigor or the bad side happens.
+**Exposed.** The betrayer drops everything and acts as soon as the current turn ends. From then on they ride, strike once a turn, or spend 2 actions
+blighting the land for 1 Waste. **While they stand at Corbenic nobody can ask.** They cannot be killed, and roll 6 dice in every bout whoever they are.
+A bout is decided by Swords. If the betrayer wins it they deal 2 wounds or take an item. If a loyal hero wins it they drive the betrayer back to Camelot,
+make them confess whether one vision was a lie, or take an item. Nights no longer have a watch: one hero must lose 1 Vigor or the bad side happens.
 
 **Renown.** A won trial gives 1 to the hero and to each companion who helped. Each hero has a lasting power and a once-only great deed.
 Level 2 (3 Renown): choose one. Level 3 (7 Renown): gain the other.
@@ -116,4 +118,22 @@ All four said to keep the secret watch with its honest nod-offs: it caused the a
 | The Door chose which item you spent | **Accepted.** Each hero chooses |
 | "Ruled out by Palamedes" still looked trustworthy after they were exposed | **Accepted.** Marked on the list |
 | Turns with nothing left but "End turn" | **Accepted.** They end by themselves. Throwing off the mask now needs an action in hand, so a pause gives nothing away |
-| Items came so fast that the Door stopped costing anything | **Watched** in the second table |
+| Items came so fast that the Door stopped costing anything | **Kept.** In the second table spare items were what made a second asking possible, and all four named them as driving their plans |
+
+### After the rules check, the usability review and the second table (v3)
+The rules check found eight places where the code did not do what a card said. All are fixed. The worst: Dindrane's vigil forgave deliberate sabotage, and computer players could see something their seat could not.
+The usability review led to: whose turn it is announced, names always visible on a phone, "Not now" on trials, a second question before unmasking, an account of what filled the Waste, and an outline of a day in the rules.
+
+In the second table the company won on day 8, with the Waste at 6. Fun: 8, 7, 7 and 7. The betrayer scored the hidden half about 8 and the exposed half 3.
+
+| Point raised | Decision |
+|---|---|
+| One omen publicly judged a claim. The best lie is to rule out the true Question, so a proven lie gives away the betrayer and the answer together | **Accepted.** The Siege Perilous now says how many lies it has heard, not whose |
+| The exposed betrayer had nothing to do and no way to touch the Door | **Accepted.** They act at once, and can bar the Door in person. The ending is now a fight for the threshold |
+| Two or three turns spent only riding to Corbenic (both tables) | **Accepted.** 2 tiles an action over known land |
+| "Vigor 3/5" on the betrayer made no sense to anyone | **Cut.** In 244 simulated exposures the betrayer's Vigor ran out once. They no longer have any, and never lose a turn |
+| Gawain won 44% as the betrayer and the others 22 to 32% | **Accepted.** The betrayer rolls 6 dice whoever they are. Now 24 to 38% |
+| "The night vote is never a real choice for the loyal" | **Refused.** It has to be asked, or being asked would give the betrayer away |
+
+Result over 1,500 simulated games: the company wins 70%, in 8.0 days, with about 200 decisions a game. The betrayer bars the Door 1.9 times a game and is driven off it 1.3 times.
+Computer players weigh the evidence better than people do, so expect a real table to be closer to even. `betrayerDice` and `wasteMax` are the numbers to turn first.

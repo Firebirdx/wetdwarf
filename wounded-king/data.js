@@ -6,6 +6,7 @@
     wasteMax: 12,        // the betrayer wins when the Waste reaches this
     nightWaste: 1,       // the land withers this much every night
     actions: 3,
+    ride: 2,             // known tiles covered by one ride
     vigor: 4,
     carry: 3,
     visions: 3,          // of the 4 false Questions, how many can be learned from holy tiles
@@ -14,9 +15,8 @@
     verdict: 2,          // voices needed to condemn, the accuser's included
     falseAccusation: 2,  // Waste for condemning a loyal hero
     rest: 2,             // Vigor recovered by the hero who rests
-    betrayerVigor: 5,
     blightCost: 2,       // actions the exposed betrayer spends to add 1 Waste, once a turn
-    betrayerDice: 2,     // extra dice the exposed betrayer rolls in a bout
+    betrayerDice: 6,     // an exposed betrayer rolls this many in a bout, whoever they are
     tileBands: [         // the tile pile, top to bottom; each band is shuffled
       { holy: 1, other: 4 }, { holy: 2, other: 4 }, { holy: 1, other: 3, corbenic: true }, { holy: 1, other: 4 }],
     perAct: [3, 3, 7],   // omens dealt from each act
@@ -187,7 +187,7 @@
     { id: 'well', act: 1, name: 'The well-maidens', text: 'They served every traveller, until a king wronged them. They would like to try again.', good: ['healAll:2'], bad: ['waste:1'], held: 'They fill your cups, and do not ask for them back.', broken: 'A hand on a wrist, in the dark. The wells are dry again.' },
 
     { id: 'blight', act: 2, name: 'Blight in the barley', text: 'It turns to ash overnight, still standing in rows. Someone has walked down the middle.', good: ['renownAll:1'], bad: ['waste:2'], held: 'You burn one field, and save the next.', broken: 'You wake with ash on your boots. So does everyone.' },
-    { id: 'siege', act: 2, name: 'The Siege Perilous speaks', text: 'The empty seat will name one claim, and say whether it was honest.', good: ['proof'], bad: ['woundAll:1'], held: 'It clears its throat, which is unpleasant in a chair.', broken: 'It was about to speak. Then somebody screamed.' },
+    { id: 'siege', act: 2, name: 'The Siege Perilous speaks', text: 'The empty seat will say how many lies it has been told.', good: ['proof'], bad: ['woundAll:1'], held: 'It clears its throat, which is unpleasant in a chair.', broken: 'It was about to speak. Then somebody screamed.' },
     { id: 'widow', act: 2, name: 'The raven widow', text: 'Her knights reached Corbenic, and were too polite to ask. They are ravens now. She is counting your party.', good: ['itemTo'], bad: ['woundAll:1', 'waste:1'], held: 'She counts four, and sighs, and leaves you what her husbands carried.', broken: 'She counts again. She seems to think there is one too many.' },
     { id: 'mordred', act: 2, name: 'Mordred at the gate', text: 'He brings Arthur’s greetings, and asks which of you he should be speaking to.', good: ['renownAll:1'], bad: ['waste:2'], held: 'He gets no answer. He writes that down.', broken: 'He rides off before dawn, humming, with a letter he did not have before.' },
     { id: 'plague', act: 2, name: 'The sleeping village', text: 'Everyone in it lies down at noon with a pain in the thigh, and does not get up.', good: ['waste:-1'], bad: ['waste:2'], held: 'Towards morning one of them asks for soup.', broken: 'Now the next village is quiet too.' },

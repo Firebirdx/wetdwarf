@@ -25,10 +25,13 @@
       for (let t = 0; t < N; t++) {
         if (S.struck.includes(t) || me.saw.includes(t) || (sworn && t !== S.truth)) continue;
         let p = night; const honest = new Set();
+        const told = S.counted ? S.claims.filter((c, i) => i < S.counted.upto && c.by === s).length : 0; // claims the Siege has counted that this suspect made
+        if (S.counted && S.counted.lies > told) continue;
         S.claims.forEach((c, i) => {
           let lie = null; // true or false once this world settles it
           if (c.by === me.i || ('c' + i) in me.knows) lie = c.q !== c.truth;
           else if (c.proof) lie = c.proof === 'false';
+          else if (S.counted && i < S.counted.upto && c.by === s && S.counted.lies === told) lie = true;
           else if (c.by !== s) lie = false;
           else if (c.q === t || honest.has(c.q)) lie = true;
           if (lie && c.by !== s) p = 0;
@@ -67,18 +70,21 @@
       const toward = (x, y) => {
         if (h.x === x && h.y === y) return null;
         const d = G.dist(x, y); let b = null, bd = Infinity;
-        for (const [a, c] of G.adjacent(h.x, h.y)) { const k = d.get(a + ',' + c); if (k !== undefined && k < bd && ids.has(`ride:${a},${c}`)) { b = `ride:${a},${c}`; bd = k; } }
+        for (const t of S.map) { const k = d.get(t.x + ',' + t.y), id = `ride:${t.x},${t.y}`; if (k !== undefined && k < bd && ids.has(id)) { b = id; bd = k; } }
         return b;
       };
       const strikes = [...ids].filter(i => i.startsWith('strike'));
       if (G.isFoe(h)) {
+        const gate = cor && (covers(G.company().map(signsOf)) || G.company().some(o => o.x === cor.x && o.y === cor.y)); // worth barring?
+        if (gate && !G.held()) { const go = toward(cor.x, cor.y), far = G.dist(h.x, h.y).get(cor.x + ',' + cor.y); if (go && far <= 2 * h.actions + 6 && !(strikes.length && h.actions > Math.ceil(far / 2))) return go; }
         if (ids.has('blight') && (h.actions === 2 || !strikes.length)) return 'blight';
         const juicy = strikes.map(i => S.heroes[+i.split(':')[1]]).sort((a, b) => b.items.length - a.items.length || a.vigor - b.vigor)[0];
-        if (juicy && h.vigor > 1) return 'strike:' + juicy.i;
+        if (juicy) return 'strike:' + juicy.i;
+        if (gate && G.held()) return 'end';
         const d = G.dist(h.x, h.y); let goal = null, bv = -99;
         for (const t of S.map) { const k = d.get(t.x + ',' + t.y); if (k === undefined) continue;
           const prey = S.heroes.filter(o => o !== h && o.x === t.x && o.y === t.y).reduce((n, o) => n + 1.5 + o.items.length * 0.7, 0);
-          const v = -k + prey + (G.canWither(t) && k <= 1 && !h.once.blight ? 3.5 : 0) + (t.id === 'corbenic' ? 1 : 0); if (v > bv) { bv = v; goal = t; } }
+          const v = -k / 2 + prey + (G.canWither(t) && k <= 1 && !h.once.blight ? 3.5 : 0) + (t.id === 'corbenic' ? 1 : 0); if (v > bv) { bv = v; goal = t; } }
         return (goal && toward(goal.x, goal.y)) || (ids.has('blight') ? 'blight' : 'end');
       }
       const B = beliefs(G, h), left = D.CFG.wasteMax - S.waste, conf = Math.max(...B.T), al = G.allies(h);
@@ -114,10 +120,10 @@
       const bar = left > 8 ? 0.6 : left > 6 ? 0.45 : left > 4 ? 0.3 : 0;
       const ready = cor && able && conf >= bar && (S.visions.length === 0 || conf >= 0.75 || left <= 7);
       if (ids.has('question') && !sworn && (conf >= bar)) return 'question';
-      if (strikes.length && (h.vigor > 2 || S.claims.some(c => c.by === S.exposed && !c.proof) || G.strength(h, 'sword', { bout: true }).auto > 1)) return strikes[0];
+      if (strikes.length && (h.vigor > 2 || (G.held() && G.doorReady(h)) || S.claims.some(c => c.by === S.exposed && !c.proof) || G.strength(h, 'sword', { bout: true }).auto > 1)) return strikes[0];
       if (ready) {
         const go = toward(cor.x, cor.y);
-        if (go) return (G.dist(h.x, h.y).get(cor.x + ',' + cor.y) > 3 && use('teleport')) || go;
+        if (go) return (G.dist(h.x, h.y).get(cor.x + ',' + cor.y) > 6 && use('teleport')) || go;
         if (G.tileOf(h) === cor) {
           if (use('summon') && al.length < 2) return use('summon');
           return 'end';
@@ -129,9 +135,9 @@
       for (const t of S.map) {
         const k = d.get(t.x + ',' + t.y); if (k === undefined) continue;
         const pals = al.length && k === 0 ? 0 : S.heroes.filter(o => o !== h && !G.isFoe(o) && o.x === t.x && o.y === t.y).length;
-        const v = questValue(G, h, t) - k * 1.1 + pals * 0.5;
+        const v = questValue(G, h, t) - Math.ceil(k / D.CFG.ride) * 1.1 + pals * 0.5;
         if (v > bv && questValue(G, h, t) > 0) { bv = v; goal = { t, quest: true }; }
-        if (S.stack.length) for (const [x, y] of G.adjacent(t.x, t.y)) if (!G.at(x, y)) { const w = (cor ? 2 : 3.6) - (k + 1) * 0.9 + rand() * 0.4; if (w > bv) { bv = w; goal = { t, x, y }; } }
+        if (S.stack.length) for (const [x, y] of G.adjacent(t.x, t.y)) if (!G.at(x, y)) { const w = (cor ? 2 : 3.6) - (Math.ceil(k / D.CFG.ride) + 1) * 0.9 + rand() * 0.4; if (w > bv) { bv = w; goal = { t, x, y }; } }
       }
       if (!goal) return 'end';
       if (h.x === goal.t.x && h.y === goal.t.y) { const id = goal.quest ? 'quest' : `ride:${goal.x},${goal.y}`; return ids.has(id) ? id : ids.has('quest') ? 'quest' : 'end'; }
@@ -160,7 +166,7 @@
           const honest = 'q' + req.truth; if (!sworn) return honest;
           const t = 'q' + S.truth; return !S.claims.some(c => c.q === S.truth) && ids.includes(t) && chance(0.85) ? t : honest;
         }
-        case 'trial': return open.slice().sort((a, b) => (b.riddle ? 0.55 : b.p) - (a.riddle ? 0.55 : a.p))[0].id;
+        case 'trial': return open.filter(o => o.id !== 'no').sort((a, b) => (b.riddle ? 0.55 : b.p) - (a.riddle ? 0.55 : a.p))[0].id;
         case 'riddle': return chance(0.35 + 0.08 * h.candle) ? 'a1' : any(ids);
         case 'pay': return h.vigor > 2 || sworn || chance(0.5) ? 'yes' : 'no';
         case 'level': return any(ids);
@@ -171,7 +177,7 @@
           if (sworn) return ids.find(i => i !== 'corbenic' && i !== holy) || ids[0]; return c ? 'corbenic' : holy || any(ids);
         }
         case 'summon': return 'yes';
-        case 'spoils': return G.isFoe(h) ? (S.heroes[req.victim].vigor <= 2 && chance(0.5) ? 'hurt' : ids[1] || 'hurt') : ids.find(i => i[0] === 'c') || 'hurt';
+        case 'spoils': return G.isFoe(h) ? (S.heroes[req.victim].vigor <= 2 && chance(0.5) ? 'hurt' : ids[1] || 'hurt') : (G.held() && 'away') || ids.find(i => i[0] === 'c') || ids[0];
         case 'bleed': { const o = G.company().slice().sort((a, b) => b.vigor - a.vigor)[0]; return o.vigor > 1 ? 'h' + o.i : 'no'; }
         case 'yield': return beliefs(G, h).W[req.asker] > 0.5 || (sworn && chance(0.5)) || (!sworn && h.items.length === 1 && chance(0.6)) ? 'no' : 'yes';
         case 'vote': {

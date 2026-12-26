@@ -72,7 +72,7 @@ button.plain { background: none; text-decoration: underline; text-underline-offs
 .omen .ends b { font-weight: 600; }
 .omen .who { grid-column: 1 / -1; font-size: 16px; color: #6a3a32; }
 .board-wrap { background: var(--teal); border-radius: 14px; padding: 10px; margin-top: 12px; box-shadow: 0 8px 0 rgb(0 0 0 / .2); }
-.board { display: grid; gap: 6px; margin: 0 auto; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); width: min(100%, calc(64vh * var(--c) / var(--r))); min-width: min(100%, 320px); }
+.board { display: grid; gap: 6px; margin: 0 auto; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); width: min(100%, calc(max(320px, 100vh - 285px) * var(--c) / var(--r))); min-width: min(100%, 320px); }
 .cell { container-type: inline-size; aspect-ratio: 1; border-radius: 8px; position: relative; padding: 0; min-height: 0; overflow: hidden; background: var(--teal-2); display: block; }
 .cell.void { background: none; }
 .cell.fog { background: none; border: 2px dashed var(--teal-3); color: var(--soft); display: grid; place-items: center; text-align: center; font-size: 15px; }
@@ -88,9 +88,12 @@ button.plain { background: none; text-decoration: underline; text-underline-offs
 .cell .tokens .shield { width: min(30%, 92% / var(--n)); filter: drop-shadow(0 2px 1px rgb(0 0 0 / .4)); }
 .cell .tokens .shield.act { width: min(36%, 104% / var(--n)); margin-bottom: 2px; }
 .cell .tokens .foe { outline: 3px solid #e8646b; border-radius: 6px; }
-@container (max-width: 104px) { .cell .tokens .shield, .cell .tokens .shield.act { width: min(48%, 94% / var(--n)); } .cell .name { font-size: 12px; padding: 2px 2px 3px; } .cell .tokens { bottom: 20px; } .cell .marks { font-size: 13px; padding: 2px 3px; } }
+@container (max-width: 104px) { .cell .tokens .shield, .cell .tokens .shield.act { width: min(42%, 94% / var(--n)); } .cell .name { font-size: 12px; padding: 2px 2px 3px; } .cell .tokens { bottom: 32px; } .cell .marks { font-size: 13px; padding: 2px 3px; } }
 @container (max-width: 74px) { .cell .name { display: none; } .cell .tokens { bottom: 4px; } }
-.ticker { min-height: 54px; padding: 8px 6px 0; font-size: 16px; line-height: 1.3; }
+.pan { overflow-x: auto; padding: 4px; } .board { position: relative; }
+.turn { white-space: nowrap; position: fixed; z-index: 5; inset: 18px auto auto 50%; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 12px; background: var(--gold); color: #2a1f1c; font-size: 22px; pointer-events: none; box-shadow: 0 8px 0 rgb(0 0 0 / .25); animation: turn 2.2s both; } .turn .shield { width: 34px; }
+@keyframes turn { 0% { opacity: 0; transform: translateY(-20px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.ticker { min-height: 48px; padding: 0 6px 6px; font-size: 16px; line-height: 1.3; }
 .ticker p:last-child { font-weight: 600; }
 .ticker p:not(:last-child) { color: var(--soft); }
 
@@ -165,7 +168,7 @@ dialog.dark .said, dialog.dark .muted { color: var(--soft); } dialog.dark .i-swo
 dialog.dark button { background: var(--teal-3); } dialog.dark button.go { background: var(--gold); } dialog.dark button.plain { background: none; color: var(--cream); }
 dialog.dark .bargain { border-color: var(--teal-3); }
 .item-art { display: flex; gap: 10px; justify-content: center; background: var(--teal); padding: 18px; font-size: 76px; }
-.rules { display: grid; gap: 10px; font-size: 17px; line-height: 1.35; } .rules h3 { font-size: 22px; } .rules ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.rules { display: grid; gap: 10px; font-size: 17px; line-height: 1.35; } .rules h3 { font-size: 22px; } .opts .wide { grid-column: 1 / -1; } .rules ul, .rules ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .reveal { display: grid; gap: 6px; font-size: 16px; line-height: 1.3; }
 
 @media (max-width: 980px) {
@@ -178,7 +181,7 @@ dialog.dark .bargain { border-color: var(--teal-3); }
   body { font-size: 17px; }
   .seats { grid-template-columns: minmax(0, 1fr); }
   .omen { grid-template-columns: minmax(0, 1fr); padding: 10px 14px; }
-  .top h1 { font-size: 26px; } .board-wrap { padding: 6px; } .board { gap: 4px; }
+  .top h1 { font-size: 26px; } .board-wrap { padding: 6px; } .board { gap: 4px; min-width: calc(var(--c) * 80px); }
   .act { grid-template-columns: 44px minmax(0, 1fr) auto; } .place { grid-template-columns: minmax(0, 1fr); }
   dialog .in { padding: 16px 18px 18px; }
 }

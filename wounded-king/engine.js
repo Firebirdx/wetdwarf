@@ -30,12 +30,12 @@
       const S = this.S = {
         round: 0, waste: 0, log: [], claims: [], nights: [], struck: [], accusations: [],
         over: null, exposed: null, active: null, omen: null, leader: null, resting: null,
-        stats: { trials: 0, won: 0, falls: 0, asks: 0, refused: 0, bouts: 0, steals: 0, items: 0, given: 0 },
+        tally: {}, stats: { trials: 0, won: 0, falls: 0, asks: 0, refused: 0, bouts: 0, steals: 0, items: 0, given: 0, barred: 0, driven: 0 },
       };
       S.heroes = seats.map((s, i) => {
         const h = byId(D.HEROES, s.hero);
         return { i, id: h.id, def: h, name: h.name, player: s.name, bot: !!s.bot, sword: h.sword, candle: h.candle, cup: h.cup,
-          max: CFG.vigor, vigor: CFG.vigor, renown: 0, level: 1, gained: [], deedUsed: false, items: [], x: HOME.x, y: HOME.y, actions: 0, skip: 0, saw: [], knows: {}, once: {} };
+          max: CFG.vigor, vigor: CFG.vigor, renown: 0, level: 1, gained: [], deedUsed: false, items: [], x: HOME.x, y: HOME.y, actions: 0, saw: [], knows: {}, once: {} };
       });
       S.sworn = this.int(4);
       S.truth = this.int(D.QUESTIONS.length);
@@ -78,10 +78,10 @@
 
     // What a hero brings to a sign: sure successes from their own items, and dice.
     strength(h, sign, { bout = false } = {}) {
+      if (bout && this.isFoe(h)) return { sign, n: CFG.betrayerDice, parts: [`Klingsor’s strength ${CFG.betrayerDice}`], auto: h.items.reduce((t, r) => t + this.worth(h, r, sign), 0), from: h.items.filter(r => r.s === sign) };
       const one = s => {
         const parts = [`${D.STATS[s].name} ${h[s]}`]; let n = h[s];
         if (this.has(h, 'noon') && !h.once.noon && this.S.active === h.i) { n++; parts.push('morning sun 1'); }
-        if (bout && this.isFoe(h)) { n += CFG.betrayerDice; parts.push(`Klingsor ${CFG.betrayerDice}`); }
         for (const o of this.allies(h)) if (!this.isFoe(h)) { const k = this.has(o, 'lend') ? 2 : 1; n += k; parts.push(`${o.name} ${k}`); }
         const from = h.items.filter(r => r.s === s);
         return { sign: s, n, parts, auto: from.reduce((t, r) => t + this.worth(h, r, s), 0), from };
@@ -108,19 +108,23 @@
     secret(h, title, text, extra = {}) { return this.ask(h, { kind: 'secret', private: true, title, text, options: [{ id: 'ok', label: 'I have seen it' }], ...extra }); }
 
     // ---- effects
+    tally(k, n) { const t = this.S.tally; t[k] = (t[k] || 0) + n; } // what moved the Waste, for the ending
     async waste(n, why) {
       const S = this.S;
-      if (n < 0) { const k = Math.min(S.waste, -n); S.waste -= k; if (k) this.log(`${why}: the Waste falls by ${k}.`, 'good'); this.bloom(k); return; }
+      if (n < 0) { const k = Math.min(S.waste, -n); S.waste -= k; this.tally('healed', k); const land = this.turnLand(k, false); if (k) this.log(`${why}: the Waste falls by ${k}.${land}`, 'good'); return; }
+      this.tally(why === 'Night passes' ? 'nights' : why === 'The wrong Question' ? 'asked' : why === 'A loyal hero condemned' ? 'condemned' : why.endsWith(' fell') ? 'falls' : 'omens', Math.min(n, CFG.wasteMax - S.waste));
       S.waste = Math.min(CFG.wasteMax, S.waste + n);
-      this.log(`${why}: the Waste rises by ${n}.`, 'bad');
-      this.wither(n);
+      this.log(`${why}: the Waste rises by ${n}.${this.turnLand(n, true)}`, 'bad');
       if (S.waste >= CFG.wasteMax) this.lose();
     }
     lose() { const b = this.S.heroes[this.S.sworn]; this.end('betrayer', D.ENDINGS[this.S.exposed === null ? 'lostHidden' : 'lostExposed'].replaceAll('{b}', b.name)); }
     canSearch(h, t) { return t.def.kind === 'wild' && t.searched !== this.S.round && (!t.withered || this.has(h, 'research')); }
     canWither(t) { return !t.withered && t.def.kind !== 'home' && t.def.kind !== 'grail'; }
-    wither(n) { for (let k = 0; k < n; k++) { const pool = this.S.map.filter(t => this.canWither(t)); if (pool.length) this.pick(pool).withered = true; } }
-    bloom(n) { for (let k = 0; k < n; k++) { const pool = this.S.map.filter(t => t.withered); if (pool.length) this.pick(pool).withered = false; } }
+    turnLand(n, dead) { // random land withers or blooms; returns words for the log
+      const names = [];
+      for (let k = 0; k < n; k++) { const pool = this.S.map.filter(t => dead ? this.canWither(t) : t.withered); if (pool.length) { const t = this.pick(pool); t.withered = dead; names.push(t.def.name); } }
+      return names.length ? ` ${names.join(', ')} ${dead ? 'wither' : 'bloom'}${names.length > 1 ? '' : 's'}${dead ? '' : ' again'}.` : '';
+    }
     heal(h, n) { const v = Math.min(h.max, h.vigor + n) - h.vigor; h.vigor += v; if (v) this.log(`${h.name} recovers ${v} Vigor.`, 'good'); }
     async wound(h, n, why, shared) {
       if (n > 0 && this.has(h, 'armour') && !h.once.armour) { h.once.armour = true; n--; this.log(`${h.name} shrugs off a wound.`); }
@@ -134,18 +138,10 @@
     async fall(h) {
       if (this.has(h, 'undying') && !h.usedGirdle) { h.usedGirdle = true; h.vigor = 2; this.log(`The green girdle holds: ${h.name} stands back up.`, 'good'); return; }
       const S = this.S; S.stats.falls++; h.vigor = h.max; h.actions = 0; h.once.fell = true;
-      if (this.isFoe(h)) {
-        const near = this.allies(h).sort((a, b) => a.items.length - b.items.length);
-        for (const r of h.items.splice(0)) { const o = near.find(o => o.items.length < CFG.carry); if (o) { o.items.push(r); this.log(`${o.name} picks up ${r.name}.`, 'good'); } else S.fortune.push('i:' + r.id); }
-        h.x = HOME.x; h.y = HOME.y; h.skip = 1;
-        this.log(`${h.name} is beaten, and flees to Camelot’s gate.`, 'good');
-        await this.show({ kind: 'fall', title: `${h.name} is beaten back`, text: 'The betrayer drops everything, flees to Camelot and loses a turn.', hero: h.i });
-      } else {
-        h.x = HOME.x; h.y = HOME.y;
-        this.log(`${h.name} falls, and is carried back to Camelot.`, 'bad');
-        await this.show({ kind: 'fall', title: `${h.name} falls`, text: 'Carried home to Camelot, to rise again with full Vigor. The land feels it: the Waste rises by 1.', hero: h.i });
-        await this.waste(1, `${h.name} fell`);
-      }
+      h.x = HOME.x; h.y = HOME.y;
+      this.log(`${h.name} falls, and is carried back to Camelot.`, 'bad');
+      await this.show({ kind: 'fall', title: `${h.name} falls`, text: 'Carried home to Camelot, to rise again with full Vigor. The land feels it: the Waste rises by 1.', hero: h.i });
+      await this.waste(1, `${h.name} fell`);
     }
     async renown(h, n) {
       if (this.isFoe(h)) return;
@@ -219,11 +215,13 @@
       await this.show({ kind: 'tile', title: t.def.name, text: t.def.text, tile: t.id });
     }
     async proof() {
-      const c = this.S.claims.filter(c => !c.proof && !this.S.struck.includes(c.q));
-      if (!c.length) { this.log('The Siege Perilous finds nothing to judge.'); return this.waste(-1, 'The Siege Perilous rests'); }
-      const k = this.pick(c), ok = k.q === k.truth, who = this.S.heroes[k.by].name; k.proof = ok ? 'honest' : 'false';
-      this.log(`The Siege Perilous: ${who}’s claim about “${Qtext(k.q)}” was ${ok ? 'honest' : 'a lie'}.`, ok ? 'good' : 'bad');
-      await this.show({ kind: 'proof', title: ok ? 'An honest claim' : 'A lie', text: `${who} said the Question is not “${Qtext(k.q)}”. The Siege Perilous says this was ${ok ? 'honest.' : 'a lie.'}` });
+      const S = this.S, n = S.claims.length, lies = S.claims.filter(c => c.q !== c.truth).length;
+      if (!n) { this.log('The Siege Perilous has been told nothing yet.'); return this.waste(-1, 'The Siege Perilous rests'); }
+      S.counted = { upto: n, lies, round: S.round };
+      if (!lies || lies === n) for (const c of S.claims) c.proof = lies ? 'false' : 'honest';
+      const said = lies ? `${lies === 1 ? 'one lie' : lies + ' lies'} in ${n === 1 ? 'one vision' : n + ' visions'}` : 'no lies yet';
+      this.log(`The Siege Perilous has heard ${said}.`, 'claim');
+      await this.show({ kind: 'proof', title: `It has heard ${said}`, text: lies ? 'It does not say whose.' : 'Every vision reported so far was reported truly.' });
     }
 
     // ---- the heart of the game: a private vision and a public claim
@@ -242,13 +240,15 @@
 
     // ---- trials
     async trial(h, card, tile) {
-      const S = this.S, helpers = this.allies(h), reward = card.win || ['vision'], penalty = card.lose || ['wound:1'];
+      const S = this.S, helpers = this.allies(h), reward = card.win || [S.visions.length ? 'vision' : 'item'], penalty = card.lose || ['wound:1'];
       const opts = card.opts.map((o, i) => {
         if (o.s === 'riddle') return { id: 'o' + i, label: o.t, hint: 'A riddle. Everyone may help.', riddle: true };
         const d = this.strength(h, o.s), left = Math.max(0, o.n - d.auto);
         return { id: 'o' + i, label: o.t, sign: d.sign, asked: o.s, need: o.n, auto: d.auto, dice: d.n, from: d.from.map(r => r.name), parts: d.parts, p: h.sure ? 1 : odds(d.n, left) };
       });
+      if (tile && tile.def === card) opts.push({ id: 'no', label: 'Not now', hint: 'Keep your action' }); // an encounter must be faced
       const id = await this.ask(h, { kind: 'trial', title: card.name, text: card.text, card: card.id, reward, penalty, options: opts });
+      if (id === 'no') return 'no';
       const o = card.opts[+id[1]]; let win; S.stats.trials++;
       if (h.sure) { h.sure = false; win = true; await this.show({ kind: 'note', title: 'The Grail Knight', text: `${h.name} does not even slow down. The trial is won.` }); }
       else if (o.s === 'riddle') {
@@ -308,15 +308,16 @@
     // ---- betrayal
     async expose(h, how) {
       const S = this.S; if (S.exposed !== null) return;
-      S.exposed = h.i; S.exposedOn = S.round; S.exposedHow = how; h.max = h.vigor = CFG.betrayerVigor;
+      S.exposed = h.i; S.exposedOn = S.round; S.exposedHow = how;
       for (const r of h.items.splice(0)) S.fortune.push('i:' + r.id);
       if (S.resting === h.i) S.resting = null;
       if (S.leader === h.i) S.leader = (h.i + 1) % 4; // seating order for the rest of the day is kept in play()
       this.log(`${h.name} is the betrayer, sworn to Klingsor!`, 'bad');
       if (how === 'accused') { h.x = HOME.x; h.y = HOME.y; h.actions = 0; }
-      const text = { accused: 'Named before the whole company, and it is true. The betrayer is driven back to Camelot’s gate, and the hunt begins.', choice: 'The cloak comes off, and there was never a friend beneath it.', question: 'The wrong Question rings through the hall, and one of you is smiling.' }[how];
+      S.pounce = how !== 'choice'; // caught, they strike back as soon as this turn ends
+      const text = { accused: 'Named before the whole company, and it is true. The betrayer is driven back to Camelot’s gate.', choice: 'The cloak comes off, and there was never a friend beneath it.', question: 'The wrong Question rings through the hall, and one of you is smiling.' }[how];
       const lies = S.claims.filter(c => c.by === h.i).length;
-      await this.show({ kind: 'expose', title: `${h.name} is the betrayer`, text, bargain: D.BARGAINS[h.id], after: lies ? `Now think again about ${lies > 1 ? 'everything' : 'what'} ${h.name} claimed to see.` : '', hero: h.i });
+      await this.show({ kind: 'expose', title: `${h.name} is the betrayer`, text, bargain: D.BARGAINS[h.id], strength: `They have dropped their items, but Klingsor’s strength is theirs: they cannot be killed, and they roll ${CFG.betrayerDice} dice in every bout.${S.pounce ? ' They act as soon as this turn ends.' : ''}`, after: lies ? `Now think again about ${lies > 1 ? 'everything' : 'what'} ${h.name} claimed to see.` : '', hero: h.i });
     }
     async accuse(h, o) {
       const S = this.S, voters = this.company().filter(v => v !== h && v !== o), votes = [h.i];
@@ -341,8 +342,12 @@
       const takes = win.items.length < CFG.carry ? lose.items.map((r, i) => ({ id: 't' + i, label: `Take ${r.name}`, hint: this.itemText(r), sign: r.s })) : [];
       const lies = this.isFoe(lose) ? S.claims.map((c, i) => ({ c, i })).filter(({ c }) => c.by === lose.i && !c.proof && !S.struck.includes(c.q)) : [];
       const confess = lies.map(({ c, i }) => ({ id: 'c' + i, label: 'Make them confess', hint: `Was it true that the Question is not “${Qtext(c.q)}”? Everyone learns the answer.` }));
-      const id = takes.length || confess.length ? await this.ask(win, { kind: 'spoils', title: `${win.name} has the upper hand`, text: `What will you do to ${lose.name}?`, victim: lose.i, options: [{ id: 'hurt', label: 'Deal 2 wounds', hint: `${lose.name} has ${lose.vigor} Vigor` }, ...confess, ...takes] }) : 'hurt';
+      const drive = this.isFoe(lose) && this.tileOf(lose).id !== 'camelot' ? [{ id: 'away', label: 'Drive them back to Camelot', hint: this.held() ? 'The Door will be free' : 'They must ride all the way back' }] : [];
+      const hurt = this.isFoe(lose) ? [] : [{ id: 'hurt', label: 'Deal 2 wounds', hint: `${lose.name} has ${lose.vigor} Vigor` }];
+      if (!hurt.length && !drive.length && !confess.length && !takes.length) return;
+      const id = drive.length + confess.length + takes.length ? await this.ask(win, { kind: 'spoils', title: `${win.name} has the upper hand`, text: `What will you do to ${lose.name}?`, victim: lose.i, options: [...hurt, ...drive, ...confess, ...takes] }) : 'hurt';
       if (id === 'hurt') await this.wound(lose, 2, 'the bout');
+      else if (id === 'away') { S.stats.driven++; lose.x = HOME.x; lose.y = HOME.y; this.log(`${win.name} drives ${lose.name} back to Camelot.`, 'good'); }
       else if (id[0] === 'c') {
         const c = S.claims[+id.slice(1)], ok = c.q === c.truth; c.proof = ok ? 'honest' : 'false';
         this.log(`${lose.name} confesses: the claim about “${Qtext(c.q)}” was ${ok ? 'true' : 'a lie'}.`, 'good');
@@ -356,6 +361,7 @@
       const want = Object.keys(D.STATS).filter(s => !have.includes(s)); if (!want.length) return true;
       return others.some((o, i) => want.some(s => o.items.some(r => r.s === s) && this.canFinish([...have, s], others.filter((_, j) => j !== i))));
     }
+    held() { const b = this.S.exposed === null ? null : this.S.heroes[this.S.exposed]; return !!b && this.tileOf(b).id === 'corbenic'; } // the betrayer bars the way
     doorReady(h) { return h.items.some(r => this.canFinish([r.s], this.allies(h))); }
     async askQuestion(h) {
       const S = this.S;
@@ -454,17 +460,17 @@
       const S = this.S, t = this.tileOf(h), o = [], foe = this.isFoe(h), al = this.allies(h), k = t.def.kind;
       const free = this.has(h, 'freeRide') && !h.once.freeRide, halted = h.once.found && !this.has(h, 'outrider');
       const add = (id, group, label, hint, cost = 1) => o.push({ id, group, label, hint, cost });
-      if ((h.actions > 0 || free) && !halted) for (const [x, y] of this.adjacent(h.x, h.y)) {
-        const n = this.at(x, y);
-        if (n) add(`ride:${x},${y}`, 'ride', `Ride to ${n.def.name}`, '', free ? 0 : 1);
-        else if (S.stack.length && !foe) add(`ride:${x},${y}`, 'ride', 'Explore', 'Draw a new tile', free ? 0 : 1);
+      if ((h.actions > 0 || free) && !halted) {
+        const d = this.dist(h.x, h.y);
+        for (const n of S.map) { const k = d.get(n.x + ',' + n.y); if (k && k <= CFG.ride) add(`ride:${n.x},${n.y}`, 'ride', `Ride to ${n.def.name}`, '', free ? 0 : 1); }
+        for (const [x, y] of this.adjacent(h.x, h.y)) if (!this.at(x, y) && S.stack.length && !foe) add(`ride:${x},${y}`, 'ride', 'Explore', 'Draw a new tile', free ? 0 : 1);
       }
       if (h.actions > 0 && foe) {
         if (!h.once.bout) for (const v of al) add('strike:' + v.i, 'deed', `Strike ${v.name}`, 'A bout of Swords. The winner deals 2 wounds or takes an item.');
         if (!h.once.blight && h.actions >= CFG.blightCost && this.canWither(t)) add('blight', 'deed', 'Blight this land', `Takes ${CFG.blightCost} actions. The land withers and the Waste rises by 1.`, CFG.blightCost);
       }
       if (h.actions > 0 && !foe) {
-        if (k === 'grail') { if (this.doorReady(h) && !S.doorShut) add('question', 'deed', 'Ask the Question', 'Three heroes here lay down a Sword, a Candle and a Cup'); }
+        if (k === 'grail') { if (this.doorReady(h) && !S.doorShut && !this.held()) add('question', 'deed', 'Ask the Question', 'Three heroes here lay down a Sword, a Candle and a Cup'); }
         else if ((k === 'holy' || k === 'trial') && !t.done) add('quest', 'deed', 'Attempt the trial', '');
         else if (this.canSearch(h, t)) add('quest', 'deed', 'Search here', 'Draw a Fortune card');
         if (!h.once.bout) for (const v of this.here(h)) if (this.isFoe(v)) add('strike:' + v.i, 'deed', `Fight ${v.name}`, 'A bout of Swords. The winner deals 2 wounds or takes an item.');
@@ -487,8 +493,7 @@
 
     async turn(h) {
       const S = this.S; S.active = h.i;
-      if (h.skip) { h.skip--; this.log(`${h.name} is still licking wounds, and loses the turn.`); return; }
-      h.actions = CFG.actions; h.once.fell = false;
+      h.actions = CFG.actions; h.once.fell = false; if (this.isFoe(h)) h.once.bout = h.once.blight = false;
       if (this.tileOf(h).id === 'camelot' && !this.isFoe(h)) this.heal(h, 1);
       await this.show({ kind: 'turn', hero: h.i });
       for (;;) {
@@ -499,10 +504,10 @@
         const o = opts.find(o => o.id === id), [k, arg] = id.split(':');
         h.actions -= o.cost;
         if (k === 'ride') { if (this.has(h, 'freeRide')) h.once.freeRide = true; const [x, y] = arg.split(',').map(Number); await this.ride(h, x, y); }
-        else if (k === 'quest') await this.quest(h);
+        else if (k === 'quest') { if (await this.quest(h) === 'no') h.actions += o.cost; }
         else if (k === 'question') { if (!await this.askQuestion(h)) h.actions += o.cost; }
         else if (k === 'strike') await this.bout(h, S.heroes[+arg]);
-        else if (k === 'blight') { h.once.blight = true; const t = this.tileOf(h); t.withered = true; S.waste++; this.log(`${h.name} blights ${t.def.name}: the Waste rises by 1.`, 'bad'); if (S.waste >= CFG.wasteMax) this.lose(); }
+        else if (k === 'blight') { h.once.blight = true; const t = this.tileOf(h); t.withered = true; S.waste++; this.tally('blights', 1); this.log(`${h.name} blights ${t.def.name}: the Waste rises by 1.`, 'bad'); if (S.waste >= CFG.wasteMax) this.lose(); }
         else if (k === 'bloodgift') { h.vigor--; await this.healTarget(h, 3, false); }
         else if (k === 'tend') await this.healTarget(h, 2, true);
         else if (k === 'accuse') {
@@ -526,7 +531,7 @@
         }
         else if (k === 'unmask') await this.expose(h, 'choice');
       }
-      h.sure = h.sureBout = false;
+      h.sure = h.sureBout = false; if (this.isFoe(h) && this.held()) S.stats.barred++;
     }
 
     // ---- the night
@@ -535,7 +540,7 @@
       const c = await this.ask(h, { kind: 'watch', private: true, title: `${h.name}, the night is yours to keep`, text: `Tonight: ${this.S.omen.name}. If all who stand watch stay awake, it ends well.`, missing,
         options: this.shuffle([{ id: 'stand', label: 'Stand watch', hint: missing ? `You are weary: ${missing} in 6 that you nod off` : 'You are fresh, and will not nod off' }, { id: 'dark', label: 'Let the dark in', hint: 'The watch is broken' }]) });
       const slept = c === 'stand' && 1 + this.int(6) <= missing;
-      await this.secret(h, c === 'dark' ? 'You let the dark in' : slept ? 'You nodded off' : 'You kept your eyes open', c === 'dark' ? 'Nobody saw.' : slept ? 'The watch is broken, and only you know why. Will you tell them?' : 'Whatever happens tonight, it was not you.', { night: true });
+      await this.secret(h, c === 'dark' ? 'You let the dark in' : slept ? 'You nodded off' : 'You kept your eyes open', c === 'dark' ? 'Nobody saw.' : slept ? 'If the watch breaks tonight, you know why. Will you tell them?' : 'Whatever happens tonight, it was not you.', { night: true });
       return { i: h.i, missing, state: c === 'dark' ? 'dark' : slept ? 'slept' : 'awake' };
     }
     async night(watch) {
@@ -544,7 +549,7 @@
         const gone = watch.filter(w => w.state !== 'awake'), keeper = watch.find(w => this.has(S.heroes[w.i], 'vigil'));
         ok = S.foreseen || gone.length === 0 || (gone.length === 1 && gone[0].state === 'slept' && !!keeper && gone[0] !== keeper);
         S.nights.push({ round: S.round, ok, watch, keeper: keeper ? keeper.i : null, foreseen: S.foreseen });
-        this.log(`Night ${S.round}, ${e.name}: ${ok ? 'the watch held.' : 'the watch was broken.'}`, ok ? 'good' : 'bad');
+        this.log(`Night ${S.round}, ${e.name}: ${S.foreseen ? 'foreseen, so all is well whoever slept.' : ok ? 'the watch held.' : 'the watch was broken.'}`, ok ? 'good' : 'bad');
       } else if (S.foreseen) ok = true;
       else { // no more secrets: someone must bleed
         const L = S.heroes[S.leader];
@@ -580,13 +585,14 @@
         if (S.exposed === null) {
           const L = S.heroes[S.leader];
           const id = await this.ask(L, { kind: 'rest', title: `${L.name} leads today`, text: `Who will rest tonight? They recover ${CFG.rest} Vigor now. The other three stand watch.`, options: S.heroes.map(o => ({ id: 'h' + o.i, label: o.name, hint: `${o.vigor} of ${o.max} Vigor` })) });
-          const o = S.heroes[+id[1]]; S.resting = o.i; this.log(`${L.name} sends ${o.name} to rest.`, 'claim'); this.heal(o, CFG.rest);
+          const o = S.heroes[+id[1]]; S.resting = o.i; this.log(o === L ? `${L.name} leads, and rests.` : `${L.name} sends ${o.name} to rest.`, 'claim'); this.heal(o, CFG.rest);
         }
         const watch = [], first = S.leader;
         for (let i = 0; i < 4; i++) {
           const h = S.heroes[(first + i) % 4];
           await this.turn(h);
           if (S.exposed === null && S.resting !== h.i) watch.push(await this.watch(h));
+          if (S.pounce) { S.pounce = false; if (S.exposed !== h.i) await this.turn(S.heroes[S.exposed]); }
         }
         S.active = null;
         await this.night(watch);

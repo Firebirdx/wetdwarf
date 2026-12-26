@@ -12,7 +12,7 @@ const { fxText: fx } = require('../text.js');
 async function replay(t) {
   const secrets = [[], [], [], []]; let stop; const paused = new Promise(r => stop = r);
   const G = new Game({ seats: t.seats, seed: t.seed, io: { choose: (q, G) => {
-    if (q.kind === 'secret') { secrets[q.player].push(`${q.title}. ${q.text}${q.bargain ? ' ' + q.bargain : ''}`); return 'ok'; }
+    if (q.kind === 'secret') { secrets[q.player].push(`${G.S.round ? `Day ${G.S.round}: ` : ''}${q.title}. ${q.text}${q.bargain ? ' ' + q.bargain : ''}`); return 'ok'; }
     if (t.i < t.choices.length) return t.choices[t.i++];
     stop(q); return new Promise(() => {});
   } } });
@@ -24,9 +24,10 @@ function view(G, q, secrets, seat, t) {
   out.push(...S.log.slice(seen.log).map(l => '  ' + l.text)); const chat = t.chat.slice(seen.chat).filter(c => c.seat !== seat);
   if (chat.length) out.push('TABLE TALK', ...chat.map(c => `  ${S.heroes[c.seat].name}: "${c.text}"`));
   out.push(`\nDay ${S.round}, Waste ${S.waste} of ${D.CFG.wasteMax}. Omen: ${S.omen ? `${S.omen.name} (if the watch holds: ${fx(S.omen.good)}; if broken: ${fx(S.omen.bad)})` : ''}${S.resting !== null ? ` Resting: ${S.heroes[S.resting].name}.` : ''}`);
-  for (const o of S.heroes) { const at = G.tileOf(o); out.push(`${o.i === seat ? '> YOU ' : '  '}${o.name}${G.isFoe(o) ? ' (THE BETRAYER)' : ''}: Vigor ${o.vigor}/${o.max}, Sword ${o.sword} Candle ${o.candle} Cup ${o.cup}, level ${o.level} (${o.renown} Renown), at ${at.def.name} (${o.x},${o.y}), carries ${o.items.map(r => `${r.name} [${G.itemText(r)}]`).join('; ') || 'nothing'}. ${o.def.trait.name}: ${o.def.trait.text}${o.gained.map(g => ` ${o.def[g].name}: ${o.def[g].text}${g === 'deed' && o.deedUsed ? ' (used)' : ''}`).join('')}`); }
+  for (const o of S.heroes) { const at = G.tileOf(o); out.push(`${o.i === seat ? '> YOU ' : '  '}${o.name}${G.isFoe(o) ? ' (THE BETRAYER)' : ''}: ${G.isFoe(o) ? `rolls ${D.CFG.betrayerDice} dice in a bout, cannot be killed,` : `Vigor ${o.vigor}/${o.max},`} Sword ${o.sword} Candle ${o.candle} Cup ${o.cup}, level ${o.level} (${o.renown} Renown), at ${at.def.name} (${o.x},${o.y}), carries ${o.items.map(r => `${r.name} [${G.itemText(r)}]`).join('; ') || 'nothing'}. ${o.def.trait.name}: ${o.def.trait.text}${o.gained.map(g => ` ${o.def[g].name}: ${o.def[g].text}${g === 'deed' && o.deedUsed ? ' (used)' : ''}`).join('')}`); }
   out.push('Map (x,y): ' + S.map.map(m => `${m.def.name} (${m.x},${m.y}) ${m.def.kind === 'wild' ? (m.withered ? 'withered, cannot be searched' : m.searched === S.round ? 'searched today' : 'can be searched') : m.def.kind === 'home' || m.def.kind === 'grail' ? '' : m.done ? 'done' : `trial [${m.def.opts.map(o => o.s === 'riddle' ? 'riddle' : `${D.STATS[o.s].name} ${o.n}`).join(' or ')}] for ${fx(m.def.win || ['vision'])}`}`).join(' | '));
   out.push('Questions: ' + D.QUESTIONS.map((Q, i) => `"${Q.text}"${S.struck.includes(i) ? ' CERTAINLY FALSE' : ''}${S.claims.filter(c => c.q === i).map(c => ` ruled out by ${S.heroes[c.by].name}${c.by === S.exposed ? ', the betrayer' : ''}${c.proof ? ` (judged ${c.proof})` : ''}`).join(',')}`).join(' | '));
+  if (S.counted) out.push(`Day ${S.counted.round}: the Siege Perilous had heard ${S.counted.lies} lies in the ${S.counted.upto} visions reported by then.`);
   if (S.nights.length) out.push('Nights: ' + S.nights.map(n => `${n.round}: watch by ${n.watch.map(w => `${S.heroes[w.i].name}${w.missing ? ` (weary ${w.missing})` : ''}`).join(', ')} ${n.ok ? 'HELD' : 'BROKEN'}`).join(' | '));
   out.push('YOUR SECRETS: ' + secrets[seat].join(' || '));
   if (q) { out.push(`\nDECISION${q.private ? ' (private)' : ''}: ${q.title}${q.text ? ' - ' + q.text : ''}${q.reward ? ` Win: ${fx(q.reward)}. Lose: ${fx(q.penalty)}.` : ''}`);
