@@ -19,7 +19,9 @@ The Fisher King lies wounded and his land is dying with him. In the legend Perci
 fails because he does not ask the right question. The company must find Corbenic, work out which of five Questions
 heals the King, and ask it. One hero is secretly sworn to Klingsor. (He is Wolfram's magician from *Parzival*; making him the Grail's enemy is Wagner's idea.)
 
-## Rules (v2)
+## Rules (v3)
+The numbers live in `CFG` at the top of `data.js`.
+
 **Three signs run everything: Sword, Candle, Cup.** They are a hero's three stats, what a trial tests, what an item adds, and what the Door demands.
 
 **Win.** The company wins by asking the true Question at Corbenic. The betrayer wins when the Waste fills. There is no other clock.
@@ -27,28 +29,32 @@ heals the King, and ask it. One hero is secretly sworn to Klingsor. (He is Wolfr
 **A day.** Dawn shows an omen with a good side and a bad side. The day's leader (it rotates) names one hero to **rest**, who recovers 2 Vigor.
 Each hero takes a turn. The three who are not resting stand watch.
 
-**A turn: 3 actions.** Ride one tile. Discovering a new tile ends your riding for the turn. Attempt a trial. Search a wild tile. Accuse. Ask the Question.
-Giving, asking for and using items is free with someone on your tile.
+**A turn: 3 actions.** Ride one tile. Discovering a new tile ends your riding for the turn. Attempt a trial. Search a wild tile (once a day, unless it has withered). Accuse. Ask the Question.
+Giving, asking for and using items is free with someone on your tile. Cursed items cannot be given away.
+A hero with no Vigor left falls: back to Camelot, and the Waste rises by 1.
 
 **Trials.** Pick an approach. Each matching item you carry is one success. Then roll dice equal to your stat, plus 1 per companion here; 4+ is a success.
 Your own items stack, companions' items do not. They can hand them to you first, if they trust you. You carry at most 3.
 
 **Visions.** Holy tiles show the finder, and only the finder, one false Question. They tell the table what they saw. They may lie.
+There are four false Questions and only three visions, so perfect information still leaves two candidates.
 
 **The watch.** As each watcher ends their turn they secretly choose: stand watch, or let the dark in. Even a loyal watcher rolls a die
 and nods off if it is no higher than the Vigor they are missing. Only they are told. If all three stay awake the omen's good side happens; if not, the bad side.
 The table learns only which.
 
-**The Door.** To ask, three heroes at Corbenic each lay down one item: a Sword, a Candle and a Cup. Any of them may refuse. The items are spent.
+**The Door.** To ask, three heroes at Corbenic each lay down one item: a Sword, a Candle and a Cup. Each picks which item to leave, and any of them may refuse. The items are spent, and the Door opens once a day.
 A wrong Question costs Waste, is known to be false, and **exposes the betrayer**.
 
-**Accusing.** 1 action. The accuser and one of the two others condemns. Right: exposed, beaten back to Camelot, loses a turn. Wrong: Waste +2.
+**Accusing.** 1 action. The accuser and one of the two others condemns. Right: exposed and driven back to Camelot. Wrong: Waste +2.
 
-**Exposed.** The betrayer drops everything and hunts: ride, strike, or spend a whole turn blighting the land for 1 Waste. The winner of a bout
-deals 2 wounds or takes an item. Nights no longer have a watch: one hero must bleed for 1 Vigor or the bad side happens.
+**Exposed.** The betrayer drops everything and hunts: ride, strike once a turn, or spend 2 actions blighting the land for 1 Waste. The winner of a bout
+deals 2 wounds or takes an item. A loyal winner can instead make the betrayer confess whether one vision they reported was a lie. Nights no longer have a watch: one hero must bleed for 1 Vigor or the bad side happens.
 
 **Renown.** A won trial gives 1 to the hero and to each companion who helped. Each hero has a lasting power and a once-only great deed.
-Level 2: choose one. Level 3: gain the other.
+Level 2 (3 Renown): choose one. Level 3 (7 Renown): gain the other.
+
+**The map.** 22 tiles. All are in every game, but where they land is up to the players, and the order is shuffled within four bands so that Corbenic turns up in the third.
 
 ## Process
 | Phase | Work | Done when |
@@ -89,3 +95,25 @@ v1 result: the company won 96%, in 6.5 days, with Corbenic found on day 2.
 | Omens repeat themselves at night, and the King is absent from them | Arthurian | **Accepted.** Rewritten round one idea per act, with a line for each outcome |
 | Weak riddles | Arthurian | **Accepted.** Replaced or fixed |
 | Keep four signs | Arthurian | **Refused** for the Door's sake. Horns were shared out |
+
+### Balance of v2 (1,000 to 2,000 simulated games a step)
+| Problem seen | Change |
+|---|---|
+| Company 70%, 10.4 days: too long | Tiles come in bands, wild land can be searched, one bout a turn |
+| Company 81 to 94% after that | Three visions, not four |
+| An exposed betrayer could only stall | Blighting costs 2 actions, not a whole turn |
+| Two thirds of right verdicts came from a power that detects lies | Those powers replaced. Only one item and one omen can test a claim |
+
+### After the first table of four separate players (v2)
+The players could not see each other's secrets and talked in character. The betrayer won on day 7, on the company's second wrong Question. All four scored it 8 out of 10.
+All four said to keep the secret watch with its honest nod-offs: it caused the accusations, the confessions and the deduction that caught the betrayer.
+
+| Point raised | Decision |
+|---|---|
+| The betrayer was caught, but the last Question was still a coin flip | **Accepted.** Beat the betrayer in a bout and you can make them confess |
+| The exposed betrayer sat out the ending | **Accepted.** No lost turn |
+| Two Questions could be asked in one turn | **Accepted.** The Door opens once a day |
+| The Door chose which item you spent | **Accepted.** Each hero chooses |
+| "Ruled out by Palamedes" still looked trustworthy after they were exposed | **Accepted.** Marked on the list |
+| Turns with nothing left but "End turn" | **Accepted.** They end by themselves. Throwing off the mask now needs an action in hand, so a pause gives nothing away |
+| Items came so fast that the Door stopped costing anything | **Watched** in the second table |

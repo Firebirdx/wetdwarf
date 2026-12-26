@@ -267,7 +267,7 @@
         if (!win && hits(dice) === left - 1 && this.has(h, 'bloodprice') && h.vigor > 1) {
           if (await this.ask(h, { kind: 'pay', title: 'One success short', text: `${card.name}: ${hits(dice) + d.auto} of ${o.n}. Pay the blood price?`, dice, options: [{ id: 'yes', label: 'Lose 1 Vigor and win' }, { id: 'no', label: 'Accept the failure' }] }) === 'yes') { win = true; h.vigor--; note += 'The blood price is paid. '; this.log(`${h.name} pays the blood price.`); }
         }
-        await this.show({ kind: 'roll', title: win ? 'The trial is won' : 'The trial is lost', text: `${card.name}: needed ${o.n}. ${note}${dice.length ? `Dice: ${hits(dice)}.` : 'No need to roll.'}`, dice, win, hero: h.i });
+        await this.show({ kind: 'roll', title: win ? 'The trial is won' : 'The trial is lost', text: `${card.name}: needed ${o.n}. ${note}${dice.length ? `The dice gave ${hits(dice)}.` : 'No need to roll.'}`, dice, win, hero: h.i });
       }
       this.log(`${h.name} ${win ? 'wins' : 'fails'}: ${card.name}.`, win ? 'good' : 'bad');
       if (win) {
@@ -479,7 +479,7 @@
         h.items.forEach((r, i) => { if (this.canUse(h, r)) add('use:' + i, 'power', `Use ${r.name}`, r.text, 0); });
         if (h.items.some(r => !r.cursed) && al.some(a => a.items.length < CFG.carry)) add('give', 'talk', 'Give an item', 'To a hero here', 0);
         if (h.items.length < CFG.carry && !h.once.beg && al.some(a => a.items.some(r => !r.cursed))) add('beg', 'talk', 'Ask for an item', 'A hero here may agree or refuse', 0);
-        if (h.i === S.sworn && S.exposed === null) o.push({ id: 'unmask', group: 'secret', label: 'Throw off the mask', cost: 0 }); // the UI shows this only behind the oath
+        if (h.i === S.sworn && S.exposed === null && h.actions) o.push({ id: 'unmask', group: 'secret', label: 'Throw off the mask', cost: 0 }); // the UI shows this only behind the oath
       }
       o.push({ id: 'end', group: 'end', label: 'End turn', cost: 0 });
       return o;
@@ -492,7 +492,9 @@
       if (this.tileOf(h).id === 'camelot' && !this.isFoe(h)) this.heal(h, 1);
       await this.show({ kind: 'turn', hero: h.i });
       for (;;) {
-        const opts = this.options(h), id = await this.ask(h, { kind: 'action', title: `${h.name}’s turn`, options: opts });
+        const opts = this.options(h);
+        if (!h.actions && opts.length === 1) break; // nothing left but ending the turn
+        const id = await this.ask(h, { kind: 'action', title: `${h.name}’s turn`, options: opts });
         if (id === 'end') break;
         const o = opts.find(o => o.id === id), [k, arg] = id.split(':');
         h.actions -= o.cost;

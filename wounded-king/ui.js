@@ -158,8 +158,8 @@
     const S = G.S, keep = app.querySelector('.log')?.scrollTop || 0; document.documentElement.style.setProperty('--waste', S.waste);
     const focus = document.activeElement?.dataset?.act;
     app.innerHTML = `<div class="table"><header class="top"><h1>The Wounded King</h1><div class="track" role="img" aria-label="Waste ${S.waste} of ${CFG.wasteMax}"><b>Waste ${S.waste} of ${CFG.wasteMax}</b><span class="pips">${Array.from({ length: CFG.wasteMax }, (_, i) => flower(i < S.waste)).join('')}</span></div><b>Day ${S.round || 1}</b><nav class="menu"><button class="plain" data-do="rules">Rules</button><button class="plain" data-do="menu">Menu</button></nav></header>
-      <div>${omen()}<div class="board-wrap">${board()}<div class="ticker" aria-live="polite">${S.log.slice(-2).map(l => `<p>${esc(l.text)}</p>`).join('')}</div></div>${act()}</div>
-      <aside class="side">${questions()}${company()}${nights()}<section class="panel"><h2>The tale so far</h2><div class="log" tabindex="0">${S.log.slice().reverse().map(l => `<p class="${l.tone || ''}">${esc(l.text)}</p>`).join('')}</div></section></aside></div>`;
+      <div class="field">${omen()}<div class="board-wrap">${board()}<div class="ticker" aria-live="polite">${S.log.slice(-2).map(l => `<p>${esc(l.text)}</p>`).join('')}</div></div></div>
+      <aside class="side">${act()}${questions()}${company()}${nights()}<section class="panel"><h2>The tale so far</h2><div class="log" tabindex="0">${S.log.slice().reverse().map(l => `<p class="${l.tone || ''}">${esc(l.text)}</p>`).join('')}</div></section></aside></div>`;
     app.querySelector('.log').scrollTop = keep; if (focus) app.querySelector(`[data-act="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -172,12 +172,14 @@
   }
   const rules = () => modal(`${H('How to play')}<div class="rules">
     <p>The Fisher King is wounded, and his land is dying with him. Find his castle, <b>Corbenic</b>, and ask the one Question that heals him before the Waste reaches ${CFG.wasteMax}. One of you is secretly sworn to the sorcerer Klingsor, knows the true Question, and wins if the land dies.</p>
-    <h3>Your turn: ${CFG.actions} actions</h3><ul><li><b>Ride</b> one tile. Finding a new tile ends your riding for the turn.</li><li><b>Attempt a trial</b>, or <b>search</b> wild land for items.</li><li>On a shared tile, giving and asking for items is free. Carry up to ${CFG.carry}.</li></ul>
+    <h3>Your turn: ${CFG.actions} actions</h3><ul><li><b>Ride</b> one tile. Finding a new tile ends your riding for the turn.</li><li><b>Attempt a trial</b>, or <b>search</b> wild land for items.</li><li>On a shared tile, giving and asking for items is free. Carry up to ${CFG.carry}. Cursed items cannot be given away.</li><li>A hero with no Vigor left <b>falls</b>: back to Camelot, and the Waste rises by 1.</li></ul>
     <h3>${icon('sword')} Sword, ${icon('candle')} Candle, ${icon('cup')} Cup</h3><p>A trial needs a number of one sign. Each matching item you carry is a sure success. Then roll dice equal to your own Sword, Candle or Cup, plus one for each companion here. Every 4, 5 or 6 is a success.</p>
     <h3>${icon('vision')} Visions</h3><p>Holy places show the winner, and nobody else, one false Question. They tell the company what they saw. They may lie. There are four false Questions but only ${CFG.visions} visions.</p>
     <h3>The watch</h3><p>Each dawn the leader sends one hero to rest and recover ${CFG.rest} Vigor. The others stand watch, each deciding in secret as their turn ends. If one lets the dark in, the night goes badly. The wounded may simply nod off, and only they will know.</p>
-    <h3>The Door of Corbenic</h3><p>To ask, three heroes there lay down a Sword, a Candle and a Cup, one each. Any of them can refuse. A wrong Question costs ${CFG.wrongQuestion} Waste, but <b>it exposes the betrayer</b>, who then hunts you in the open.</p>
-    <h3>Accusing</h3><p>One other voice must agree. If you are right, the betrayer is exposed and beaten back. If you are wrong, the Waste rises by ${CFG.falseAccusation}.</p></div>${next('Close')}`, { cls: 'wide' });
+    <h3>The Door of Corbenic</h3><p>To ask, three heroes there lay down a Sword, a Candle and a Cup, one each. Any of them can refuse, and the Door opens once a day. A wrong Question costs ${CFG.wrongQuestion} Waste, but <b>it exposes the betrayer</b>, who then hunts you in the open.</p>
+    <h3>Accusing</h3><p>One other voice must agree. If you are right, the betrayer is exposed and driven back to Camelot. If you are wrong, the Waste rises by ${CFG.falseAccusation}.</p>
+    <h3>Once the betrayer is exposed</h3><p>They hunt: fighting heroes, stealing items and blighting the land. Beat them in a bout and you can <b>make them confess</b> whether a vision they reported was a lie. Nights are no longer watched. One hero must lose 1 Vigor, or the night goes badly.</p>
+    <h3>Renown</h3><p>Winning a trial gives 1 Renown to everyone there. At ${CFG.levels[0]} and ${CFG.levels[1]} Renown a hero gains a lasting power or a great deed that works once. You choose which comes first.</p></div>${next('Close')}`, { cls: 'wide' });
   async function menu() {
     const id = await modal(`${H('Menu')}<div class="opts"><button data-id="ok" class="go">Back to the game</button><button data-id="quick">${prefs.quick ? 'Slow the computer’s heroes down' : 'Speed the computer’s heroes up'}</button><button data-id="rules">How to play</button><button data-id="leave">Leave this game<small>It is saved in this browser, and you can continue it from the first screen.</small></button></div>`);
     if (id === 'quick') { prefs.quick = !prefs.quick; store.set(PREFS, prefs); } if (id === 'rules') rules();
