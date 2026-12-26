@@ -27,4 +27,5 @@ A saved game is replayed from its choices, so changing the rules or cards breaks
 
 ## Testing
     node tools/browser-test.js 3 4 1280    3 games, 4 people, 1280 pixels wide: random clicks through the real page (needs Playwright)
+    SENSIBLE=1 node tools/browser-test.js  the same, but making sensible choices, so it reaches the Door, fights and wins
     node tools/table.js                    a text table where separate players each see only their own secrets

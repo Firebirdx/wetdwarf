@@ -18,8 +18,8 @@ const games = +process.argv[2] || 1, people = +process.argv[3] || 4, width = +pr
       const bot = WK_BOTS.makeBot(Math.random), ask = WK_ENGINE.Game.prototype.ask; window.kinds = {};
       WK_ENGINE.Game.prototype.ask = function (h, q) { const r = { ...q, player: h.i }; window.kinds[q.kind + (h.i === this.S.sworn ? '*' : '')] = 1; window.want = h.bot ? null : bot(r, this); return ask.call(this, h, q); };
     });
-    await p.click('[data-do=start]'); const marks = [2, 45, 100]; let steps = 0, reloaded = false, over = false, wide = 0; const seen = {};
-    for (const end = Date.now() + 110e3; Date.now() < end && !errs.length;) {
+    await p.click('[data-do=start]'); const marks = [2, 45, 100]; const last = []; let steps = 0, idle = 0, reloaded = false, over = false, wide = 0; const seen = {};
+    for (const end = Date.now() + 75e3; Date.now() < end && !errs.length;) {
       const r = await p.evaluate(() => {
         const d = document.getElementById('modal'), pick = a => a[Math.floor(Math.random() * a.length)], out = { w: document.documentElement.scrollWidth - innerWidth };
         if (d.open) { const t = d.querySelector('h2').textContent, o = [...d.querySelectorAll('button[data-id]:not(:disabled)')]; out.title = t; out.over = /^The King is healed|^The land is dead/.test(t); const w = window.want && o.find(x => x.dataset.id === window.want); if (!out.over) (w || (window.want === 'unmask' && o.find(x => x.dataset.id === 'yes')) || (window.kinds ? o[0] : pick(o))).setAttribute('data-hit', '1'); out.kind = 'modal'; }
@@ -30,7 +30,8 @@ const games = +process.argv[2] || 1, people = +process.argv[3] || 4, width = +pr
       wide = Math.max(wide, r.w); if (r.over) { over = true; if (shots) await p.screenshot({ path: `${shots}/end-${width}.png` }); break; }
       if (shots && r.title && !seen[r.title] && Object.keys(seen).length < 70) { seen[r.title] = 1; await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/m${width}-${Object.keys(seen).length}.png` }); }
       if (shots && r.kind === 'act' && steps >= (marks[0] ?? 1e9)) await p.screenshot({ path: `${shots}/t${width}-${marks.shift()}.png`, fullPage: true });
-      if (r.kind) { steps++; await p.evaluate(() => document.querySelector('[data-hit]')?.click()); } else await p.waitForTimeout(30);
+      if (r.kind) idle = 0; else if (++idle > 150) { errs.push('stuck: ' + await p.evaluate(() => `wanted ${window.want}; dialog ${document.getElementById('modal').open ? document.getElementById('modal').innerText.slice(0, 120) : 'closed'}; buttons ${[...document.querySelectorAll('[data-act]')].map(x => x.dataset.act).join(' ')}; ${document.querySelector('section.act')?.innerText.slice(0, 80)}`)); break; }
+      if (r.kind) { steps++; const hit = await p.evaluate(() => { const x = document.querySelector('[data-hit]'), t = x && `${window.want || ''} -> ${x.dataset.id || x.dataset.act || x.dataset.ride || x.dataset.tile || x.dataset.do} (${x.innerText.slice(0, 30)})`; x?.removeAttribute('data-hit'); x?.click(); return t; }); last.push(hit); if (steps > 1500) { errs.push('looping: ' + last.slice(-6).join(' | ')); break; } } else await p.waitForTimeout(30);
       if (steps >= 25 && !reloaded && !process.env.SENSIBLE) { reloaded = true; const day = () => p.evaluate(() => document.querySelector('.top > b')?.textContent); const was = await day(); await p.reload({ waitUntil: 'domcontentloaded' }); const had = await p.evaluate(() => localStorage.getItem('wounded-king.save')); if (!await p.$('[data-do=resume]')) { errs.push('no saved game to resume; storage holds ' + String(had).slice(0, 200) + ' page shows ' + await p.evaluate(() => document.body.innerText.slice(0, 80))); break; } await p.click('[data-do=resume]'); await p.waitForTimeout(200); const now = await day(); const [x, y] = [was, now].map(t => +(t || '').slice(4)); if (!(y === x || y === x - 1)) errs.push(`resumed on ${now}, was ${was}`); /* a night's announcement may be shown again */ } // the save must survive a reload
     }
     if (over && !errs.length) { // the way back to the ending, and to a new game

@@ -19,7 +19,7 @@ The Fisher King lies wounded and his land is dying with him. In the legend Perci
 fails because he does not ask the right question. The company must find Corbenic, work out which of five Questions
 heals the King, and ask it. One hero is secretly sworn to Klingsor. (He is Wolfram's magician from *Parzival*; making him the Grail's enemy is Wagner's idea.)
 
-## Rules (v4)
+## Rules (v5)
 The numbers live in `CFG` at the top of `data.js`.
 
 **Three signs run everything: Sword, Candle, Cup.** They are a hero's three stats, what a trial tests, what an item adds, and what the Door demands.
@@ -48,10 +48,10 @@ A wrong Question costs Waste, is known to be false, and **exposes the betrayer**
 
 **Accusing.** 1 action. The accuser and one of the two others condemns. Right: exposed and driven back to Camelot. Wrong: Waste +2.
 
-**Exposed.** The betrayer drops everything and acts as soon as the current turn ends. From then on they ride, strike once a turn, or spend 2 actions
-blighting the land for 1 Waste. **While they stand at Corbenic nobody can ask.** They cannot be killed, and roll 6 dice in every bout whoever they are.
-A bout is decided by Swords. If the betrayer wins it they deal 2 wounds or take an item. If a loyal hero wins it they drive the betrayer back to Camelot,
-make them confess whether one vision was a lie, or take an item. Nights no longer have a watch: one hero must lose 1 Vigor or the bad side happens.
+**Exposed.** The betrayer drops everything and acts as soon as the current turn ends. From then on they ride, fight, or spend 2 actions
+blighting the land for 1 Waste. **While they stand at Corbenic nobody can ask.** They cannot be killed, and roll 8 dice in every bout whoever they are.
+Anyone can start one bout a turn. A hero fights with their strongest sign, items and companions included. A tie changes nothing. If the betrayer wins it they deal 2 wounds or take an item. If a loyal hero wins it they drive the betrayer back to Camelot,
+take an item, or make them confess whether one vision was a lie, which costs 1 Waste. Nights no longer have a watch: the leader names one hero to lose 1 Vigor, or the bad side happens.
 
 **Renown.** A won trial gives 1 to the hero and to each companion who helped. Each hero has a lasting power and a once-only great deed.
 Level 2 (3 Renown): choose one. Level 3 (7 Renown): gain the other.
@@ -135,5 +135,24 @@ In the second table the company won on day 8, with the Waste at 6. Fun: 8, 7, 7 
 | Gawain won 44% as the betrayer and the others 22 to 32% | **Accepted.** The betrayer rolls 6 dice whoever they are. Now 24 to 38% |
 | "The night vote is never a real choice for the loyal" | **Refused.** It has to be asked, or being asked would give the betrayer away |
 
-Result over 1,500 simulated games: the company wins 70%, in 8.0 days, with about 200 decisions a game. The betrayer bars the Door 1.9 times a game and is driven off it 1.3 times.
-Computer players weigh the evidence better than people do, so expect a real table to be closer to even. `betrayerDice` and `wasteMax` are the numbers to turn first.
+### After the third table (v4)
+The company won on day 8, with the Waste at 7. Fun: 7.5, 7, 8 and 7. The betrayer scored the exposed half 8, up from 3, and called holding the Door the best part. The others gave that half 8, 6 and 5.
+
+| Point raised | Decision |
+|---|---|
+| A confession "turned a coin flip into certainty", so the last Question was flat. The first table had disliked the coin flip | **Accepted, halfway.** A confession now costs 1 Waste. Certainty can be bought with time |
+| Heroes with a low Sword could not fight the betrayer (raised at two tables) | **Accepted.** A hero fights with their strongest sign. The betrayer rolls 8 dice to match: even odds against a company that stands together, poor odds for anyone alone |
+| Nobody could tell a good fight from a bad one | **Accepted.** The button gives the chance of winning and of losing |
+| Ties, scattered items, who names the night's volunteer, where land can be blighted | **Accepted.** All now stated |
+| "The night's 1 Vigor is a formality" | **Kept** for now. It drains heroes the betrayer is also wounding. A candidate for the next cut |
+
+## Where it stands
+Over 2,000 simulated games: the company wins 71%, in 8.0 days, with about 200 decisions a game. Each hero wins 23 to 34% of games as the betrayer.
+The betrayer is exposed in about 80% of games, on day 5 or 6 as a rule, bars the Door 1.8 times a game and is driven off it 1.4 times.
+Computer players weigh evidence better than people do, so expect a real table to be closer to even.
+At the three tables of separate players, the betrayer won one game and the company two. All three ended on day 7 or 8.
+
+**Not tested:** real people. The tables were language models playing by text, and they are patient, polite and good at arithmetic.
+The things to watch with people are the length, whether the watch is understood the first time, and whether anyone enjoys lying on day 1.
+
+**If it feels wrong, turn these first** (`CFG` in `data.js`): `betrayerDice` for the final fight, `wasteMax` for length and pressure, `wrongQuestion` for how much a guess costs.

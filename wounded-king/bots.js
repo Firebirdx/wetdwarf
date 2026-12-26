@@ -120,7 +120,7 @@
       const bar = left > 8 ? 0.6 : left > 6 ? 0.45 : left > 4 ? 0.3 : 0;
       const ready = cor && able && conf >= bar && (S.visions.length === 0 || conf >= 0.75 || left <= 7);
       if (ids.has('question') && !sworn && (conf >= bar)) return 'question';
-      if (strikes.length && (h.vigor > 2 || (G.held() && G.doorReady(h)) || S.claims.some(c => c.by === S.exposed && !c.proof) || G.strength(h, 'sword', { bout: true }).auto > 1)) return strikes[0];
+      if (strikes.length && (h.vigor > 2 || (G.held() && G.doorReady(h)) || S.claims.some(c => c.by === S.exposed && !c.proof) || G.fight(h).auto > 1)) return strikes[0];
       if (ready) {
         const go = toward(cor.x, cor.y);
         if (go) return (G.dist(h.x, h.y).get(cor.x + ',' + cor.y) > 6 && use('teleport')) || go;
@@ -177,7 +177,7 @@
           if (sworn) return ids.find(i => i !== 'corbenic' && i !== holy) || ids[0]; return c ? 'corbenic' : holy || any(ids);
         }
         case 'summon': return 'yes';
-        case 'spoils': return G.isFoe(h) ? (S.heroes[req.victim].vigor <= 2 && chance(0.5) ? 'hurt' : ids[1] || 'hurt') : (G.held() && 'away') || ids.find(i => i[0] === 'c') || ids[0];
+        case 'spoils': return G.isFoe(h) ? (S.heroes[req.victim].vigor <= 2 && chance(0.5) ? 'hurt' : ids[1] || 'hurt') : (G.held() && 'away') || (D.CFG.wasteMax - S.waste > 3 && ids.find(i => i[0] === 'c')) || ids[0];
         case 'bleed': { const o = G.company().slice().sort((a, b) => b.vigor - a.vigor)[0]; return o.vigor > 1 ? 'h' + o.i : 'no'; }
         case 'yield': return beliefs(G, h).W[req.asker] > 0.5 || (sworn && chance(0.5)) || (!sworn && h.items.length === 1 && chance(0.6)) ? 'no' : 'yes';
         case 'vote': {

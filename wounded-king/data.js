@@ -16,7 +16,8 @@
     falseAccusation: 2,  // Waste for condemning a loyal hero
     rest: 2,             // Vigor recovered by the hero who rests
     blightCost: 2,       // actions the exposed betrayer spends to add 1 Waste, once a turn
-    betrayerDice: 6,     // an exposed betrayer rolls this many in a bout, whoever they are
+    confession: 1,       // Waste added when a beaten betrayer is made to confess
+    betrayerDice: 8,     // an exposed betrayer rolls this many in a bout, whoever they are
     tileBands: [         // the tile pile, top to bottom; each band is shuffled
       { holy: 1, other: 4 }, { holy: 2, other: 4 }, { holy: 1, other: 3, corbenic: true }, { holy: 1, other: 4 }],
     perAct: [3, 3, 7],   // omens dealt from each act
@@ -46,7 +47,7 @@
       bio: 'Arthur’s nephew, whose strength rises with the morning sun. Courteous, proud, and once very nearly short of a head.',
       trait: { flag: 'noon', name: 'Strength of the sun', text: 'Roll 1 more die in the first trial or bout of your turn.' },
       power: { flag: 'undying', name: 'The green girdle', text: 'The first time you would fall, stand back up with 2 Vigor instead.' },
-      deed: { id: 'surge', name: 'Ride, Gringolet!', text: 'Take 3 more actions this turn.' } },
+      deed: { id: 'surge', name: 'Ride, Gringolet!', text: 'Take 3 more actions this turn, and you may fight again.' } },
     { id: 'morgan', name: 'Morgan le Fay', epithet: 'of Avalon', sword: 1, candle: 4, cup: 3,
       bio: 'Healer, enchantress, half-sister to Arthur. Half the stories call her an enemy.',
       trait: { flag: 'bloodprice', name: 'Blood price', text: 'When a trial fails by one success, you may lose 1 Vigor to win it.' },
