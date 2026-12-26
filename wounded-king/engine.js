@@ -148,7 +148,7 @@
       h.renown += n;
       while (h.level < 3 && h.renown >= CFG.levels[h.level - 1]) {
         h.level++; const P = h.def.power, L = h.def.deed; let got;
-        if (h.level === 2) got = await this.ask(h, { kind: 'level', title: `${h.name} reaches level 2`, text: 'The tale grows. Choose one now. The other comes at level 3.', options: [{ id: 'power', label: P.name, hint: 'Always on. ' + P.text }, { id: 'deed', label: L.name, hint: 'Once only, on your turn. ' + L.text }] });
+        if (h.level === 2) got = await this.ask(h, { kind: 'level', title: `${h.name} reaches level 2`, text: 'The tale grows. Choose one now. The other comes at level 3.', options: [{ id: 'power', label: P.name, hint: 'Lasting power. ' + P.text }, { id: 'deed', label: L.name, hint: 'Once only, on your turn. ' + L.text }] });
         else got = h.gained[0] === 'power' ? 'deed' : 'power';
         h.gained.push(got); this.log(`${h.name} is level ${h.level}: ${h.def[got].name}.`, 'good');
         if (h.level === 3) await this.show({ kind: 'note', title: `${h.name} reaches level 3`, text: `${h.def[got].name}. ${h.def[got].text}`, hero: h.i });
